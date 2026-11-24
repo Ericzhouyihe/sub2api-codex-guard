@@ -268,13 +268,16 @@ docker compose -f docker-compose.local.yml down
 rm -rf data/ postgres_data/ redis_data/
 ```
 
-`docker-compose.local.yml` also ships a `watchtower` service. With the HTTP API trigger
-enabled, periodic polling stays off by default (`WATCHTOWER_HTTP_API_PERIODIC_POLLS=false`);
-the admin page's “Update Image Now” button triggers the pull. It only recreates the labeled
-`sub2api` container and removes the previous image (`WATCHTOWER_CLEANUP=true`), so no old
-image or rollback data snapshot is retained locally. Keep the image on `:latest`; pinning
-`:2.23.x` disables the in-page update path. See the project README for the version-bump
-release flow and the optional in-page update trigger.
+`docker-compose.local.yml` also ships a `watchtower` service, so there are two modes. By default the
+HTTP API trigger is off: Watchtower polls GHCR every `WATCHTOWER_POLL_INTERVAL` (5 minutes) and
+updates automatically, and the admin page only shows the manual command. After you set
+`WATCHTOWER_HTTP_API_TOKEN` and `WATCHTOWER_HTTP_API_UPDATE=true` in `.env` and recreate `sub2api`
+and `watchtower`, the admin page shows “Update Image Now”; periodic polling then stays off by
+default (`WATCHTOWER_HTTP_API_PERIODIC_POLLS=false`) and only the button triggers the pull. Either
+mode only recreates the labeled `sub2api` container and removes the previous image
+(`WATCHTOWER_CLEANUP=true`), so no old image or rollback data snapshot is retained locally. Keep the
+image on `:latest`; pinning a fixed version tag disables the in-page update path. See the project
+README for the version-bump release flow.
 
 For **named volumes version** (docker-compose.yml):
 

@@ -91,13 +91,15 @@ If no admin account is configured in `.env`, the first startup log will contain 
 ### Automated Builds and Updates
 
 - Pushing a `v*` tag (for example `v2.24.3`) triggers `.github/workflows/docker-image.yml`, which builds `ghcr.io/ericzhouyihe/sub2api-codex-guard:2.24.3`, `:latest` and `:sha-*`, and creates a GitHub Release with the same name.
-- You can also bump `backend/cmd/server/VERSION` and push to `feat/model-guard`: if the `vX.Y.Z` tag does not exist, the workflow creates the tag and GitHub Release automatically, then pushes the versioned image and `:latest` to GHCR. Servers do not poll by default; the admin clicks "Update Image Now" after the built-in check finds the new version. Pushes without a version bump only build branch/`sha-*` images and do not move `latest`.
-- After the click, Watchtower pulls `:latest` and recreates `sub2api`. You can also do it manually:
+- You can also bump `backend/cmd/server/VERSION` and push to `feat/model-guard`: if the `vX.Y.Z` tag does not exist, the workflow creates the tag and GitHub Release automatically, then pushes the versioned image and `:latest` to GHCR. Pushes without a version bump only build branch/`sha-*` images and do not move `latest`.
+- After the bridge is enabled, clicking "Update Image Now" makes Watchtower pull `:latest` and recreate `sub2api`. You can also do it manually:
   ```bash
   docker compose -f docker-compose.local.yml pull sub2api
   docker compose -f docker-compose.local.yml up -d sub2api
   ```
-- Docker mode never replaces the binary inside the container: updates only happen by pulling the fork image. Without the Watchtower HTTP API the page shows the manual command; once configured it shows "Update Image Now", Watchtower pulls and recreates the container, and the page refreshes when the service is back. `WATCHTOWER_HTTP_API_PERIODIC_POLLS=false` is the default, so nothing updates automatically.
+- Docker mode never replaces the binary inside the container: updates only happen by pulling the fork image. There are two server modes:
+  - **Bridge off (default)**: the page only shows the manual command, and Watchtower polls every `WATCHTOWER_POLL_INTERVAL` (5 minutes by default) and updates automatically.
+  - **Bridge on**: set `WATCHTOWER_HTTP_API_TOKEN` and `WATCHTOWER_HTTP_API_UPDATE=true` in the server `.env`, recreate `sub2api` and `watchtower`, and the page shows "Update Image Now". Clicking it makes Watchtower pull and recreate the container, and the page refreshes when the service is back. In this mode Watchtower stops periodic polling by default (`WATCHTOWER_HTTP_API_PERIODIC_POLLS=false`); only the click updates.
 - Updates do not keep old images or data snapshots locally: `WATCHTOWER_CLEANUP=true` removes the previous image. To roll back, point compose at a previously published GHCR tag; no rollback data directory is created on the server.
 - The release flow only pushes source commits; the developer machine never uploads images or files over SSH/SCP, and server addresses or credentials never enter the repository or CI.
 - The one-click path only updates images **published by this fork**. A new `ranxi2001/sub2api` upstream release still has to go through the upstream-sync PR first. After that merge, `VERSION` becomes the upstream version and the workflow creates the tag/Release and image automatically; installing the upstream binary directly would remove Model Guard.

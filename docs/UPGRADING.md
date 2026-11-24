@@ -44,13 +44,14 @@ Get-Content .env | Where-Object { $_ -match '^[^#].*=' } | ForEach-Object {
 
 1. 本地合并上游 tag，跑通第 5–6 节门禁。
 2. 只推送 `feat/model-guard`。`docker-image.yml` 在 `VERSION` 对应 tag 不存在时自动创建 `vX.Y.Z` Release，构建并推送 `:X.Y.Z`、`:latest`。
-3. 服务器后台通过内置检查读取本 fork 的 Release；管理员确认后点击「立即更新镜像」。
-4. Watchtower 拉取 `:latest` 并重建 `sub2api`；`WATCHTOWER_CLEANUP=true` 删除旧镜像。
+3. 服务器后台通过内置检查读取本 fork 的 Release，显示「有新版本可用」。
+4. 启用桥接后，管理员点击「立即更新镜像」，Watchtower 拉取 `:latest` 并重建 `sub2api`；`WATCHTOWER_CLEANUP=true` 删除旧镜像。
 
 约束：
 
 - 开发机不执行 `ssh`/`scp`/远程 `docker` 命令，不保存或传递服务器凭据。
-- 服务器默认 `WATCHTOWER_HTTP_API_PERIODIC_POLLS=false`，不会自动轮询；只有点击按钮才更新。
+- 桥接默认关闭。未启用时 Watchtower 按 `WATCHTOWER_POLL_INTERVAL`（默认 5 分钟）自动拉取并更新，页面只有手动命令。
+- 启用桥接需在服务器 `.env` 设置 `WATCHTOWER_HTTP_API_TOKEN` 并把 `WATCHTOWER_HTTP_API_UPDATE` 设为 `true`，再重建 `sub2api` 和 `watchtower`。启用后默认停止定时轮询（`WATCHTOWER_HTTP_API_PERIODIC_POLLS=false`），只有点击按钮才更新。
 - Docker 更新不创建本地数据快照或二进制备份；回退只使用 GHCR 中已发布的旧 tag（见 10.3）。
 - 内置通道不做备份，也不会拦截不可逆迁移。上游发布说明要求升级前备份，或新增迁移含 `DROP`、`TRUNCATE`、`DELETE FROM`，或用 `UPDATE` 清除既有数据时（如 2.25.0 的 `398_drop_user_traffic.sql`、2.25.2 的 `399_remove_oauth_429_model_blocks.sql`、2.25.4 的 `400_drop_request_diagnostics.sql`），必须先确认这些数据是否需要保留；需要时先在服务器导出，再点击「立即更新镜像」（检查步骤见 5.3）。
 - 6.2–9 节的服务器手动构建、canary、compose 切换仅用于例外场景。
@@ -361,6 +362,8 @@ docker compose up -d sub2api
 ## 11. 证据记录
 
 本次 2.25.6 执行证据见 [docs/upgrades/2.25.6.md](upgrades/2.25.6.md)；历史证据见 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+
+> **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
 | Gate | 结果 | 证据 |
 |---|---|---|
