@@ -113,7 +113,17 @@ pwsh ./tools/upstream/sync-model-guard.ps1 -VerifyOnly
 
 ## 5. GitHub Actions 自动同步
 
-`.github/workflows/upstream-sync.yml` 每天 02:17 UTC 检查一次上游，也可以手动触发：
+`.github/workflows/upstream-sync.yml` 目前只支持手动触发（Actions → Upstream sync (Model Guard)
+→ Run workflow）。原先的每日 02:17 UTC 定时任务已停用：仓库没有配置 `UPSTREAM_SYNC_TOKEN`
+时，定时任务会在令牌检查步骤固定失败，并每天发送失败邮件。配置好下面的 PAT 后，如果要
+恢复每日检查，在 workflow 的 `on:` 下重新加入：
+
+```yaml
+schedule:
+  - cron: '17 2 * * *'
+```
+
+手动触发后的流程：
 
 1. 检出 `feat/model-guard`。
 2. 运行同一个 `tools/upstream/sync-model-guard.ps1`。

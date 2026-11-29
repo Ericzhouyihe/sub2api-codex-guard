@@ -97,7 +97,7 @@ git pull --ff-only
 
 ### 5.1 正常路径（推荐，不在每台设备上手动合并）
 
-1. `.github/workflows/upstream-sync.yml` 每天 02:17 UTC 检查上游稳定 tag。
+1. 在 GitHub Actions 中手动触发 `.github/workflows/upstream-sync.yml` 检查上游稳定 tag（每日定时任务因未配置 `UPSTREAM_SYNC_TOKEN` 已停用）。
 2. 发现新 tag 后，工作流执行：
    - 备份分支；
    - `git merge --no-ff`；

@@ -1,9 +1,10 @@
 name: Upstream sync (Model Guard)
 
 on:
-  schedule:
-    # Daily at 02:17 UTC. The job only opens a pull request; it never deploys.
-    - cron: '17 2 * * *'
+  # Scheduled runs are disabled until UPSTREAM_SYNC_TOKEN is configured.
+  # Without the secret every daily run fails at the token check and emails the owner.
+  # schedule:
+  #   - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       tag:
