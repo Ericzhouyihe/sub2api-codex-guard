@@ -361,7 +361,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.25.6 执行证据见 [docs/upgrades/2.25.6.md](upgrades/2.25.6.md)；历史证据见 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.26.0 执行证据见 [docs/upgrades/2.26.0.md](upgrades/2.26.0.md)；历史证据见 [docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -593,3 +593,31 @@ PRE_UPDATE_EXPORT=none
 > **本版迁移都是增量。** 401 给 `usage_logs` 加 `sla_excluded` 列，402 新建 `usage_free_tier_quote()`、
 > 重建两个利润视图并把既有五分钟汇总加入后台重算队列；没有 `DROP`/`TRUNCATE`/`DELETE`，也不需要
 > 升级前导出。402 重算期间利润运维页可能短暂显示新旧口径并存，客户历史扣款不变。
+
+## 22. 2.26.0 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.25.6
+NEW_VERSION=2.26.0
+NEW_TAG=v2.26.0
+NEW_COMMIT=7282d9c4a787e2932208569f289c537404122e61
+MERGE_COMMIT=6234bae14
+BACKUP_BRANCH=backup/model-guard-pre-2.26.0-20261130-084114
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.26.0
+IMAGE_DIGEST=sha256:63cc3829277a4dbefce553c5c6d3ed52e25b40e905fcc5b43d3d6bc043a07e67
+EVIDENCE=docs/upgrades/2.26.0.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=249_mcp_oauth.sql、403_mcp_oauth_lifecycle_fence.sql（均为增量）
+PRE_UPDATE_EXPORT=none
+```
+
+> 本次跨过上游 `v2.25.6..v2.26.0`（160 个提交、425 个文件）。冲突只有 3 个：两个上游新增 workflow
+> 按惯例删除，`embed_on.go` 的 well-known OAuth 放行与 fork 的 `/codex-eval`、`/api/` 放行并存。
+> 另按惯例删除上游新增的 7 个 workflow，`.github/workflows/` 保持 fork 的 4 个。前端全量
+> `vitest run` 643 个文件 / 6765 通过。
+>
+> **本版迁移都是增量，且新增功能默认关闭。** 249 新建三张 `mcp_oauth_*` 表，403 只在该新表上建
+> 函数和触发器；没有 `DROP`/`TRUNCATE`/`DELETE`，不需要升级前导出。管理 MCP 只有显式配置
+> `MCP_PUBLIC_URL`（`https://<host>/api/v1/mcp`）才启用，生产不配置即维持原有行为。
+> 注意本地 `v2.25.6` 标签指向 fork 的合并提交 `f0104bbb7`，不是上游 `82988694a`，基线要按提交算。
