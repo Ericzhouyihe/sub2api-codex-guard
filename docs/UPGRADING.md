@@ -361,7 +361,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.26.0 执行证据见 [docs/upgrades/2.26.0.md](upgrades/2.26.0.md)；历史证据见 [docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.27.0 执行证据见 [docs/upgrades/2.27.0.md](upgrades/2.27.0.md)；历史证据见 [docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -621,3 +621,31 @@ PRE_UPDATE_EXPORT=none
 > 函数和触发器；没有 `DROP`/`TRUNCATE`/`DELETE`，不需要升级前导出。管理 MCP 只有显式配置
 > `MCP_PUBLIC_URL`（`https://<host>/api/v1/mcp`）才启用，生产不配置即维持原有行为。
 > 注意本地 `v2.25.6` 标签指向 fork 的合并提交 `f0104bbb7`，不是上游 `82988694a`，基线要按提交算。
+
+## 23. 2.27.0 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.26.0
+NEW_VERSION=2.27.0
+NEW_TAG=v2.27.0
+NEW_COMMIT=e51db71ff7dceea1b343ad39bf48e84c0fb1ce95
+MERGE_COMMIT=cf9d9f69f
+BACKUP_BRANCH=backup/model-guard-2.26.0-20261205-121449
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.27.0
+IMAGE_DIGEST=sha256:60d5e2b98f795c723026ff576873f742b511bde7b86c857e1b503508cc369619
+EVIDENCE=docs/upgrades/2.27.0.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=404_ai_ops_emergency.sql（增量）
+PRE_UPDATE_EXPORT=none
+```
+
+> 本次跨过上游 `v2.26.0..v2.27.0`（含 v2.26.1，288 个提交、598 个文件）。冲突 12 个：10 个「上游
+> 修改、fork 已删除」的 workflow 保持删除；`.gitignore` 和 `account_repo.go` 两边都保留。另按惯例
+> 删除上游新增的 5 个 workflow 和 1 个 `workflow-archive` 文件，`.github/workflows/` 保持 fork 的
+> 4 个。前端全量 `vitest run` 651 个文件 / 6855 通过。
+>
+> **本版迁移是增量。** 404 新建 `ai_ops_fallback_policies`、`ai_ops_capacity_incidents` 两张表和索引；
+> 没有 `DROP`/`TRUNCATE`/`DELETE`，不需要升级前导出。AI 运维应急兜底在管理员保存策略前不生效。
+> 新增 `gateway.retry_after_max_seconds` 默认 300：下发给客户端的 `Retry-After` 超过 300 秒会被截断。
+> 动手前先把本地 `feat/model-guard` 快进到 origin，上游基线按提交哈希算，不按本地 `VERSION`。
