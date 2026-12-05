@@ -272,6 +272,7 @@ export default {
             example: 'Example: …/organization/org-0610bE2D…/projects/proj_0798F20…/api_keys → org-0610bE2D… goes into "Organization ID", proj_0798F20… into "Project ID"',
           },
         },
+        schedulingThresholdCreateHint: 'Optional: override the platform auto-pause threshold for this account (upstream usage-window percent). Leave unchecked to follow the system setting.',
         balance: 'Balance --',
         window5h: '5h',
         windowWeekly: '7d',
@@ -1477,6 +1478,9 @@ export default {
           idleTimeoutHint: 'Sessions will be released after idle timeout'
         },
         rpmLimit: {
+          strictBaseRpmHint: 'Maximum requests per minute; empty uses 200. Turn off the switch to disable the limit.',
+          invalidLimit: 'RPM limit must be an integer from 0 to 10000',
+          editOpenaiHint: 'Per-account requests per minute. Defaults to 0 (disabled) when unset. Applies after saving. Scheduling pauses at the limit and resumes next minute.',
           label: 'RPM Limit',
           hint: 'Limit requests per minute to protect upstream accounts',
           openaiHint: 'OpenAI OAuth only: count requests per calendar minute. Pause scheduling at the limit and resume next minute. Sticky requests are included; admitted failures still count.',
