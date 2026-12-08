@@ -13,6 +13,11 @@ import (
 )
 
 func (h *AccountHandler) InitializeCodexEval(dataDir string) {
+	// Route-only wirings such as the admin route policy enumeration carry no
+	// services; there is nothing to evaluate for them.
+	if h.accountTestService == nil {
+		return
+	}
 	codexeval.Initialize(dataDir, h.accountTestService.SendCodexEvaluation, h.accountTestService.CodexEvalAccount)
 }
 func (h *AccountHandler) CodexEvalPage(c *gin.Context) {

@@ -101,6 +101,11 @@ func (h *AccountHandler) persistInspectionVerdict(ctx context.Context, id int64,
 }
 
 func (h *SettingHandler) InitializeCodexInspection(accounts *AccountHandler) {
+	// Route-only wirings such as the admin route policy enumeration carry no
+	// services; the inspection reads its settings here, so leave it off.
+	if h.settingService == nil || accounts == nil || accounts.adminService == nil || accounts.accountTestService == nil {
+		return
+	}
 	codexeval.InitializeInspection(codexeval.InspectionHooks{
 		Load: h.settingService.GetCodexInspectionSettings,
 		List: func(ctx context.Context, settings codexeval.InspectionSettings) ([]codexeval.InspectionAccount, error) {

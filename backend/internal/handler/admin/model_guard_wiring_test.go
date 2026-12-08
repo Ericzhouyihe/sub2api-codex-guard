@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/codexeval"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -80,6 +81,17 @@ func TestModelGuardAPIsRejectObserverScope(t *testing.T) {
 		r.ServeHTTP(w, httptest.NewRequest(endpoint.method, endpoint.path, strings.NewReader(`{}`)))
 		require.Equal(t, http.StatusForbidden, w.Code, endpoint.path+": "+w.Body.String())
 	}
+}
+
+func TestModelGuardInitializersSkipUnwiredHandlers(t *testing.T) {
+	// Upstream's full-router policy parity test registers every route with
+	// handlers that carry no services. Initialization reads settings and
+	// account data, so it must leave the runtime untouched for such wirings.
+	before := codexeval.CurrentInspectionState().Phase
+	accounts := &adminhandler.AccountHandler{}
+	accounts.InitializeCodexEval(t.TempDir())
+	(&adminhandler.SettingHandler{}).InitializeCodexInspection(accounts)
+	require.Equal(t, before, codexeval.CurrentInspectionState().Phase)
 }
 
 func TestModelGuardPageIsStaticAndSameOriginOnly(t *testing.T) {

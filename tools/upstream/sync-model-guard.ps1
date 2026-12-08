@@ -122,7 +122,7 @@ function Invoke-FocusedTests {
     $oldGoMaxProcs = $env:GOMAXPROCS
     try {
         $env:GOMAXPROCS = '2'
-        & go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone)' -count=1
+        & go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin ./internal/server ./internal/server/routes -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone|AdminRoutePolicy)' -count=1
         if ($LASTEXITCODE -ne 0) {
             throw 'Focused Model Guard tests failed.'
         }
@@ -200,7 +200,8 @@ function Assert-ModelGuardPresent {
         @{ Path = 'backend/internal/service/admin_account.go'; Text = 'CodexInspectionBlockedModelsExtraKey'; Label = 'account edit field preservation' },
         @{ Path = 'backend/internal/service/openai_model_retirement.go'; Text = 'codexInspectionUpstreamModelBlocked'; Label = 'model retirement gate' },
         @{ Path = 'frontend/src/components/layout/AppSidebar.vue'; Text = '/admin/codex-eval'; Label = 'sidebar entry' },
-        @{ Path = 'frontend/src/router/index.ts'; Text = 'AdminCodexEval'; Label = 'frontend route' }
+        @{ Path = 'frontend/src/router/index.ts'; Text = 'AdminCodexEval'; Label = 'frontend route' },
+        @{ Path = 'backend/internal/server/routes/testdata/admin-route-policy.tsv'; Text = '/api/v1/admin/codex-eval/state'; Label = 'admin route policy classification' }
     )
     foreach ($check in $requiredMarkers) {
         $fullPath = Join-Path $RepoRoot $check.Path

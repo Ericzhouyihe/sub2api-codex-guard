@@ -12,11 +12,12 @@ Model Guard 的绝大部分代码是独立新增的文件：
 - `frontend/src/views/admin/CodexEvalView.vue`：独立后台页面。
 - `tests/model-guard-*.cjs`、`docs/model-guard.md`、`LICENSES/model-guard/`。
 
-与上游共享、需要重点核对的接线点只有以下 10 组（11 个文件）：
+与上游共享、需要重点核对的接线点只有以下 11 组（12 个文件）：
 
 | 文件 | Model Guard 接线 |
 |---|---|
 | `backend/internal/server/routes/admin.go` | `/codex-eval` 路由组、账户巡检路由、设置路由 |
+| `backend/internal/server/routes/testdata/admin-route-policy.tsv` | 13 条管理路由的权限分类行（上游 2.27.3 起，`TestAdminRoutePolicy*` 逐条比对注册树） |
 | `backend/internal/server/router.go` | `InitializeCodexEval`、`InitializeCodexInspection`、静态页面路由 |
 | `backend/cmd/server/main.go` | `codexeval.StopInspection()` 停机钩子 |
 | `backend/internal/web/embed_on.go` | `/codex-eval` 绕过嵌入前端回退 |
@@ -79,12 +80,12 @@ pwsh ./tools/upstream/sync-model-guard.ps1 -VerifyOnly
 2. 从 `https://github.com/ranxi2001/sub2api.git` 选择最新的稳定 `vX.Y.Z` tag（或使用 `-Tag`）。
 3. 建立 `backup/model-guard-<旧版本>-<时间戳>` 备份分支。
 4. `git merge --no-ff --no-commit <tag>`。
-5. 检查 Model Guard 文件和 10 组接线点。
+5. 检查 Model Guard 文件和 11 组接线点。
 6. 运行：
 
    ```powershell
-   go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin `
-     -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone)' -count=1
+   go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin ./internal/server ./internal/server/routes `
+     -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone|AdminRoutePolicy)' -count=1
    go build -tags embed -trimpath -o <临时路径> ./cmd/server
    ```
 
@@ -107,6 +108,9 @@ pwsh ./tools/upstream/sync-model-guard.ps1 -VerifyOnly
 
 - `admin.go`：上游新增路由组时，把 `eval := admin.Group("/codex-eval")` 及账户/设置路由放回
   对应路由注册函数内，不要放到错误的中间件分组。
+- `admin-route-policy.tsv`：这是上游的管理路由权限清单，不是测试夹具。Model Guard 的 13 行按
+  （路径、方法）字节序排列，都是 `admin` 认证、无 step-up、observer 拒绝、全权 Key 放行、无受限
+  权限；冲突时保留双方，新增路由时按同目录的 `admin-route-policy.md` 人工补行。
 - `router.go`：`InitializeCodexEval` 必须在 `gateway` 角色提前返回之后、`v1` 路由组之前。
 - `AppSidebar.vue` / `router/index.ts`：菜单项和路由是纯增量，通常可直接保留两边。
 - `account_repo.go` / `admin_account.go`：巡检 `extra` 字段是受管字段，不能退回普通快照覆盖。

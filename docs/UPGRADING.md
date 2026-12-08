@@ -144,7 +144,9 @@ git diff --name-only --diff-filter=U       # 必须为空
 4. 工作流冲突保持 fork 的精简集合：只保留 `ci.yml`、`docker-image.yml`、`security-scan.yml`、`upstream-sync.yml`；上游恢复或新增的其他 workflow 一律删除。
 5. i18n 冲突保留 `nav.accountEvaluation`；上游已删除的功能键（例如 `nav.harvestFlow`）不再恢复，上游已删除的页面/API 也不要从 fork 侧补回。
 6. 上游删除的功能紧挨 Model Guard 接线时会出现内容冲突（2.25.2 移除 OAuth-429 模型屏蔽，冲突在 `account_repo.go` 的 `BulkUpdate` 和 `scheduler_cache.go` 的 `filterSchedulerExtra`）：跟上游删掉废弃键那一行，保留紧邻的 Model Guard 键，合并后 `git grep` 确认被删常量已无引用。
-7. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
+7. 上游自 2.27.3 起用 `backend/internal/server/routes/testdata/admin-route-policy.tsv` 显式登记每条管理路由的权限分类，`TestAdminRoutePolicy*` 会逐条比对真实注册树。合并后确认 13 行 `codex-eval` 分类仍在（按路径、方法字节序）；该文件冲突时保留双方。Model Guard 新增路由时按同目录的 `admin-route-policy.md` 人工补行，不要改测试放行。
+8. 上游的 `TestAdminRoutePolicyFullRouterParity` 用不带服务的 handler 注册完整路由树，`InitializeCodexEval` 和 `InitializeCodexInspection` 在服务为 nil 时必须直接返回，否则路由注册阶段就会 panic（2.27.5 首次发现）。
+9. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
 
 ### 5.3 合并后检查
 
@@ -157,6 +159,7 @@ Select-String -Path frontend\src\components\layout\AppSidebar.vue -Pattern '模�
 Select-String -Path frontend\src\router\index.ts -Pattern 'codex-eval|CodexEval'
 (Get-ChildItem .github\workflows).Count                  # 应为 4
 Select-String -Path frontend\src\i18n\locales\en\common.ts -Pattern 'accountEvaluation'
+(Select-String -Path backend\internal\server\routes\testdata\admin-route-policy.tsv -Pattern 'codex-eval').Count  # 应为 13
 
 # 迁移检查：OLD_UPSTREAM_COMMIT 是上一次升级 merge 提交的第二父提交（git rev-parse "<上一个 merge 提交>^2"）
 git diff --name-only "$OLD_UPSTREAM_COMMIT" $NEW_TAG -- backend/migrations
@@ -167,6 +170,8 @@ git cat-file -p $NEW_TAG | Select-Object -First 14           # 发布说明里�
 迁移检查只发现增量变更（加列、建表、建视图）时可以继续；出现 `DROP`、`TRUNCATE`、`DELETE FROM`，或发布说明要求升级前备份时，先按 1.1 的约束在服务器导出受影响的数据，再点击「立即更新镜像」，并把结论写进证据文档。2.25.0 的 `398_drop_user_traffic.sql` 是第一次遇到这种情形。
 
 `DROP` 扫描抓不到改写数据的迁移。2.25.2 的 `399_remove_oauth_429_model_blocks.sql` 用 `UPDATE ... SET extra = extra - '键'` 清除账号里的旧屏蔽记录，是通读迁移正文和发布说明才发现的。每条新增迁移都要通读，并在证据文档里逐条写明「增量」还是「清除数据」。
+
+`DROP` 扫描也会命中只删约束或触发器的迁移。2.27.4 的 `239_add_qq_provider_type.sql` 重建四张表的来源 CHECK 约束（只放宽），`406_oauth_initial_proxy_fence.sql` 在 `accounts`、`proxies` 上装新触发器。要看被删的是表和数据，还是被同一条迁移重建的约束、触发器。
 
 提交合并：
 
@@ -181,7 +186,7 @@ git push origin feat/model-guard
 
 ```powershell
 cd backend
-go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone)' -count=1
+go test -p 1 -tags unit ./internal/codexeval ./internal/service ./internal/repository ./internal/handler/admin ./internal/server ./internal/server/routes -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone|AdminRoutePolicy)' -count=1
 go build -p 1 -tags embed -trimpath -o ..\.local-run\model-guard-$NEW_VERSION.exe ./cmd/server
 ```
 
@@ -398,6 +403,9 @@ docker compose up -d sub2api
 | 前端 `pnpm install` 长时间卡在最后一个包，或报 `ECONNRESET` | 个别依赖从 registry 以外的地址下载（`xlsx` 来自 `cdn.sheetjs.com`），直连极慢 | 用 `--reporter=append-only` 看进度；其余包会从本地 store 复用，给这一条命令设置 `HTTPS_PROXY` 为本机系统代理后重装（2.25.0 首次发现） |
 | 日志出现 `INSTALL_OK`，但依赖并没有装好 | `pnpm install ... \| tail` 后面接 `&&`，管道掩盖了退出码 | 安装和门禁分开执行，逐条检查退出码；不要用带分类标记的 `ls` 判断 `.bin` 里有没有可执行文件（2.25.0 首次发现） |
 | `pnpm install` 要求清空 `node_modules` | 本机 `pnpm` 与创建该目录的版本布局不同（Dockerfile 固定 `pnpm@9`） | 先看 `frontend/pnpm-lock.yaml` 有没有变化；没变就不要为了“刷新依赖”去清空，已有的依赖可以直接跑门禁 |
+| `pnpm install` 报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`，依赖没有更新 | corepack 里只有 pnpm 10/12，store 路径与创建 `node_modules` 的 pnpm 9.15.4 不同，pnpm 10 要求清空重装，无 TTY 时中止 | 不清空。lockfile 有变化时用同版本增量安装：`corepack pnpm@9.15.4 install --frozen-lockfile --prefer-offline`，装完核对三个升级包的版本（2.27.5 首次发现） |
+| `TestAdminRoutePolicyCoverage` 报 `unclassified`，列出 `codex-eval` 路由 | 上游 2.27.3 起要求每条管理路由在 `admin-route-policy.tsv` 中有精确分类，fork 的 Model Guard 路由不在上游清单里 | 按（路径、方法）顺序补 13 行（见 5.2 第 7 条）。这 13 条都是 `admin` 认证、无 step-up、observer 拒绝、全权 Key 放行、无受限权限（2.27.5 首次发现） |
+| `TestAdminRoutePolicyFullRouterParity` 在 `GetCodexInspectionSettings` 处 panic | 测试用不带服务的 handler 注册路由，Model Guard 初始化在注册阶段同步读设置 | `InitializeCodexEval`、`InitializeCodexInspection` 对 nil 服务直接返回；回归见 `TestModelGuardInitializersSkipUnwiredHandlers`（2.27.5 首次发现） |
 | Git Bash 里 `grep -c '/codex-eval' <文件>` 得到 0，但接线其实还在 | MSYS 把以 `/` 开头的参数当成 POSIX 路径，改写成 Windows 路径后再匹配 | 加 `MSYS_NO_PATHCONV=1`，或改用不带前导斜杠的模式、`git grep`（2.25.3 首次发现） |
 | 拉上游 tag 报 `curl 56 schannel: server closed abruptly` / `early EOF` | 本机到 GitHub 的连接中途断开 | 直接重试（2.25.3 首次发现，第 3 次成功） |
 | 巡检重复执行/额度异常 | Canary 未关闭巡检 | 启动前把 `codex_eval_inspection_enabled` 设为 `false`，验证后删除 canary |

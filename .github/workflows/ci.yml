@@ -34,5 +34,7 @@ jobs:
             ./internal/service \
             ./internal/repository \
             ./internal/handler/admin \
-            -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone)' \
+            ./internal/server \
+            ./internal/server/routes \
+            -run 'Test(Codex|ModelGuard|Fingerprint|HasStandalone|AdminRoutePolicy)' \
             -count=1
