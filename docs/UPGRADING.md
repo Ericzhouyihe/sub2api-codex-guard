@@ -366,7 +366,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.27.0 执行证据见 [docs/upgrades/2.27.0.md](upgrades/2.27.0.md)；历史证据见 [docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.27.5 执行证据见 [docs/upgrades/2.27.5.md](upgrades/2.27.5.md)；历史证据见 [docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -657,3 +657,37 @@ PRE_UPDATE_EXPORT=none
 > 没有 `DROP`/`TRUNCATE`/`DELETE`，不需要升级前导出。AI 运维应急兜底在管理员保存策略前不生效。
 > 新增 `gateway.retry_after_max_seconds` 默认 300：下发给客户端的 `Retry-After` 超过 300 秒会被截断。
 > 动手前先把本地 `feat/model-guard` 快进到 origin，上游基线按提交哈希算，不按本地 `VERSION`。
+
+## 24. 2.27.5 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.27.0
+NEW_VERSION=2.27.5
+NEW_TAG=v2.27.5
+NEW_COMMIT=166e11b2f9734d708f33b25025246da5dc009992
+MERGE_COMMIT=1b5586087
+BACKUP_BRANCH=backup/model-guard-2.27.0-20261208-153032
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.27.5
+IMAGE_DIGEST=sha256:d4f75f338610ead9398cb6e98ab96e194cd0cee986a2533a40ff9007ef730af3
+EVIDENCE=docs/upgrades/2.27.5.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=405_ops_error_report_metadata、406_group_forced_tier_oauth_only、406_oauth_initial_proxy_fence、407_oauth_initial_proxy_reservations、408_oauth_initial_proxy_daily_usage、239_add_qq_provider_type、409_reconcile_qq_provider_type、409_upstream_cost_guard_scan（均为增量）
+PRE_UPDATE_EXPORT=none
+```
+
+> 本次跨过上游 `v2.27.0..v2.27.5`（含 v2.27.1–v2.27.4，535 个提交、1001 个文件）。冲突 19 个：
+> 17 个「上游修改、fork 已删除」的 workflow 和 1 个 `workflow-archive/README.md` 保持删除，
+> `.gitignore` 两边都保留。另按惯例删除上游新增的 11 个 workflow 和 10 个归档文件，
+> `.github/workflows/` 保持 fork 的 4 个。前端全量 `vitest run` 673 个文件 / 7087 通过。
+>
+> **上游新增管理路由权限清单，必须同步适配。** 2.27.3 起 `TestAdminRoutePolicy*` 要求每条
+> `/api/v1/admin/` 路由在 `admin-route-policy.tsv` 中精确分类：补 13 行 `codex-eval` 分类，
+> 并给 `InitializeCodexEval`、`InitializeCodexInspection` 加 nil 服务保护（上游的全路由一致性校验
+> 用不带服务的 handler 注册）。focused 门禁已加入 `./internal/server`、`./internal/server/routes`
+> 和 `AdminRoutePolicy` 模式，详见 5.2 第 7、8 条与证据文档。
+>
+> **本版迁移都是增量。** `239_add_qq_provider_type.sql` 是补号迁移，会重建四张表的来源 CHECK 约束
+> （只放宽到包含 `qq`），启动迁移时短暂全表校验；其余为新列、新表和触发器，没有删表删数据，
+> 不需要升级前导出。`database.migration_mode` 保持默认 `apply`，
+> `billing.inflight_reservation.aggregation_epoch` 保持为空以沿用旧预留路径。

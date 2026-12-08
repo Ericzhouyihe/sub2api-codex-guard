@@ -101,7 +101,7 @@ git pull --ff-only
 2. 发现新 tag 后，工作流执行：
    - 备份分支；
    - `git merge --no-ff`；
-   - Model Guard 文件和 10 组接线检查；
+   - Model Guard 文件和 11 组接线检查；
    - focused Go tests；
    - `go build -tags embed ./cmd/server`；
    - 创建 `sync/upstream-<tag>` 分支和 PR。
@@ -156,7 +156,7 @@ git commit -m "merge: upgrade to Sub2API 2.22.0"
 
 - [ ] PR 目标是 `feat/model-guard`，不是 `main` 或其他分支。
 - [ ] `git status --short --untracked-files=no` 为空（手动同步时）。
-- [ ] Model Guard 的 8 个核心文件存在，10 组接线标记存在。
+- [ ] Model Guard 的 8 个核心文件存在，11 组接线（12 个接线标记）存在。
 - [ ] focused Go tests 通过。
 - [ ] `go build -tags embed ./cmd/server` 通过。
 - [ ] 前端有改动时，按 `docs/model-guard.md` 跑 `pnpm`/`vue-tsc`/`vitest` 验证。
