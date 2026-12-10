@@ -146,7 +146,9 @@ git diff --name-only --diff-filter=U       # 必须为空
 6. 上游删除的功能紧挨 Model Guard 接线时会出现内容冲突（2.25.2 移除 OAuth-429 模型屏蔽，冲突在 `account_repo.go` 的 `BulkUpdate` 和 `scheduler_cache.go` 的 `filterSchedulerExtra`）：跟上游删掉废弃键那一行，保留紧邻的 Model Guard 键，合并后 `git grep` 确认被删常量已无引用。
 7. 上游自 2.27.3 起用 `backend/internal/server/routes/testdata/admin-route-policy.tsv` 显式登记每条管理路由的权限分类，`TestAdminRoutePolicy*` 会逐条比对真实注册树。合并后确认 13 行 `codex-eval` 分类仍在（按路径、方法字节序）；该文件冲突时保留双方。Model Guard 新增路由时按同目录的 `admin-route-policy.md` 人工补行，不要改测试放行。
 8. 上游的 `TestAdminRoutePolicyFullRouterParity` 用不带服务的 handler 注册完整路由树，`InitializeCodexEval` 和 `InitializeCodexInspection` 在服务为 nil 时必须直接返回，否则路由注册阶段就会 panic（2.27.5 首次发现）。
-9. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
+9. `README.md` 出现内容冲突时取 fork 侧：fork 首页已整体重写，与上游 README 解耦，历次合并都不改动它。上游紧挨着 fork 改写的区域新增章节时才会冲突（2.28.4 首次发现），对应的功能文档在 `docs/` 里随合并进入。
+10. 合并前可以用 `git merge-tree --write-tree --name-only HEAD "$NEW_TAG^{commit}"` 在内存里预演：只列出冲突文件，不改工作区，退出码 1 表示有冲突（2.28.4 首次使用）。
+11. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
 
 ### 5.3 合并后检查
 
@@ -366,7 +368,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.27.5 执行证据见 [docs/upgrades/2.27.5.md](upgrades/2.27.5.md)；历史证据见 [docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.28.4 执行证据见 [docs/upgrades/2.28.4.md](upgrades/2.28.4.md)；历史证据见 [docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -410,6 +412,11 @@ docker compose up -d sub2api
 | 拉上游 tag 报 `curl 56 schannel: server closed abruptly` / `early EOF` | 本机到 GitHub 的连接中途断开 | 直接重试（2.25.3 首次发现，第 3 次成功） |
 | 巡检重复执行/额度异常 | Canary 未关闭巡检 | 启动前把 `codex_eval_inspection_enabled` 设为 `false`，验证后删除 canary |
 | 合并后页面入口消失 | 冲突时覆盖了 fork 文件 | 按 5.2 恢复 routes/sidebar/router，重跑测试 |
+| `git fetch upstream --tags` 报 `would clobber existing tag` | 本地旧 tag 与上游同名不同对象（fork 的 Release 重建过同名 tag） | 属预期，忽略。上游提交以 `git ls-remote upstream "refs/tags/$NEW_TAG^{}"` 的哈希为准 |
+| 合并带进来的上游新增 workflow 用 `git rm` 删不掉，提示 `has changes staged in the index` | 合并已经把它们暂存为新增 | 用 `git rm -f`（2.28.4 首次发现） |
+| 想在推送前确认镜像的前端构建能过 | 本地门禁只覆盖 `vue-tsc` 和 `vitest`，Dockerfile 的 `pnpm run build` 还包含 `vite build` | 在 `frontend/` 执行 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-$NEW_VERSION`，产物不覆盖 `backend/internal/web/dist`（2.28.4 首次使用） |
+| 推送后立刻查 Actions，得到空的 run 列表 | GitHub 在推送后约半分钟才创建 workflow run | 等一分钟再查。未认证 REST 限额 60 次/小时，等待期间每分钟只查一次；用 `.agents/skills/upstream-upgrade/tools/verify-release.mjs $NEW_VERSION $MERGE_COMMIT --wait --json` 核对 CI、Release 和两个镜像 tag 的 digest（2.28.4 首次发现） |
+| 给 `.agents/skills/` 下的 skill 加脚本后 `git add` 报 `paths are ignored by one of your .gitignore files` | `.gitignore` 的裸 `scripts` 规则会忽略任意层级的 `scripts/` 目录 | 脚本放在 `.agents/skills/<name>/tools/`。不要改 `.gitignore`（它经常和上游冲突），也不要用 `git add -f`（下次仍会被忽略）（2.28.4 首次发现） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -691,3 +698,36 @@ PRE_UPDATE_EXPORT=none
 > （只放宽到包含 `qq`），启动迁移时短暂全表校验；其余为新列、新表和触发器，没有删表删数据，
 > 不需要升级前导出。`database.migration_mode` 保持默认 `apply`，
 > `billing.inflight_reservation.aggregation_epoch` 保持为空以沿用旧预留路径。
+
+## 25. 2.28.4 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.27.5
+NEW_VERSION=2.28.4
+NEW_TAG=v2.28.4
+NEW_COMMIT=d7b250d8286e8f64db4253080e8564b4ea646955
+MERGE_COMMIT=64316a86d
+BACKUP_BRANCH=backup/model-guard-2.27.5-20261210-211606
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.28.4
+IMAGE_DIGEST=sha256:642df74ada27a6e9b3d06d6ca9a8059598ff54436171fa9906035f3f1e3643f5
+EVIDENCE=docs/upgrades/2.28.4.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=243_ollama_cloud_channel_monitor_provider、410_binance_uid_payment、410_channel_monitor_stream_probe、411_okx_uid_payment、412_agent_group_reseller（均为增量）
+PRE_UPDATE_EXPORT=none
+```
+
+> 本次跨过上游 `v2.27.5..v2.28.4`（含 v2.28.0–v2.28.3，376 个提交、919 个文件）。冲突只有 4 个：
+> 2 个「上游修改、fork 已删除」的 workflow 文件保持删除，`AppSidebar.vue` 保留上游新增的「媒体生成」
+> 菜单项和 Model Guard 的「模型哨兵」，`README.md` 取 fork 侧。另按惯例删除上游新增的 3 个 workflow，
+> `.github/workflows/` 保持 fork 的 4 个。前端全量 `vitest run` 686 个文件 / 7236 通过。
+>
+> **本版迁移都是增量。** `243_` 是补号迁移，把 `ollama_cloud` 加入渠道监控的 provider CHECK（只放宽）；
+> 其余为币安 UID、OKX UID 收款表，`channel_monitors.stream` 列和代理商分润表，没有删表删数据，
+> 不需要升级前导出。币安 UID 收款、OKX UID 收款和代理商消费分润都默认关闭。
+>
+> **两处不用开启就会生效的行为变化。** 充值返佣从 2.28.2 起只允许转入本站余额，不再接受新的线下提现；
+> 2.28.3 起自定义上游渠道返回余额不足的 403 会停止调度，下一次余额检测确认可用后自动恢复
+> （定时恢复需同时开启全局和账号的自动余额检测）。详见证据文档。
+>
+> 发布结果用 `.agents/skills/upstream-upgrade/tools/verify-release.mjs` 核对，操作清单见同目录的 `SKILL.md`。

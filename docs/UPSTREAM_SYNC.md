@@ -154,7 +154,9 @@ compose 使用 `:latest` 且运行 Watchtower 时，服务器不会自动轮询�
 - 工作流：[`.github/workflows/upstream-sync.yml`](../.github/workflows/upstream-sync.yml)
 - 升级 Runbook：[`docs/UPGRADING.md`](UPGRADING.md)
 - 模型哨兵说明：[`docs/model-guard.md`](model-guard.md)
-- 本次升级证据：[`docs/upgrades/2.27.0.md`](upgrades/2.27.0.md)（历史证据见 [`docs/upgrades/`](upgrades/)）
+- 本次升级证据：[`docs/upgrades/2.28.4.md`](upgrades/2.28.4.md)（历史证据见 [`docs/upgrades/`](upgrades/)）
+- 升级操作清单：[`.agents/skills/upstream-upgrade/SKILL.md`](../.agents/skills/upstream-upgrade/SKILL.md)，
+  供编码代理执行的分步命令，附发布核对脚本 `tools/verify-release.mjs`；规则仍以本目录文档为准
 
 ## 7. 安全边界
 
