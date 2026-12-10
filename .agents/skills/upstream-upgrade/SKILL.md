@@ -1,0 +1,244 @@
+---
+name: upstream-upgrade
+description: "把上游 ranxi2001/sub2api 的新版本合并进 feat/model-guard（保留 Model Guard）的完整升级流程：对齐基线、合并与冲突处理、迁移审查、门禁、推送、核对 CI/Release/GHCR、写证据文档。用户说「上游更新了」「升级/更新到 vX.Y.Z」「同步上游」「更新一下最新版本」「merge upstream」「update to the latest Sub2API」，或提到 docs/UPGRADING.md、docs/upgrades/、docker-image.yml 发版时使用——即使没明说「升级」二字。"
+---
+
+# 上游升级（保留 Model Guard）
+
+把 `ranxi2001/sub2api` 的稳定 tag 合并进 `feat/model-guard`，走完门禁后推送，由 CI 自动发版，
+最后补证据文档。本 skill 是操作顺序和命令的浓缩版；规则本身以仓库文档为准，两者不一致时以文档为准：
+
+- `docs/UPGRADING.md`：1.1（更新通道）、5（合并与冲突规则）、6.1（门禁）、12（常见问题）。
+- `docs/UPSTREAM_SYNC.md` 第 4 节：接线点冲突的处理原则。
+- `docs/upgrades/<上一次版本>.md`：证据文档的格式模板，照着最近一份的结构写。
+
+全程不在服务器上执行任何操作，也不读取 `.env`：发布链路只推送源码，生产更新由管理员在后台点击完成。
+不要 SSH、scp 或把服务器凭据写进任何文件。
+
+## 固定事实
+
+| 项 | 值 |
+|---|---|
+| 分支 / 远端 | `feat/model-guard`；`origin` = fork，`upstream` = `https://github.com/ranxi2001/sub2api.git` |
+| 保留的 workflow | 只有 `ci.yml`、`docker-image.yml`、`security-scan.yml`、`upstream-sync.yml`；不保留 `.github/workflow-archive/` |
+| 版本文件 | `backend/cmd/server/VERSION`（合并后应等于目标版本） |
+| 合并提交 | `merge: upgrade to Sub2API <X.Y.Z>` |
+| 证据提交 | `docs: record <X.Y.Z> upgrade evidence [skip ci]` |
+| 镜像 | `ghcr.io/ericzhouyihe/sub2api-codex-guard:<X.Y.Z>` 和 `:latest`，由 `docker-image.yml` 在 `VERSION` 对应的 tag 不存在时自动创建 tag/Release 并推送 |
+
+## 0. 先对齐基线
+
+本地检出经常落后于 origin——升级可能在另一台设备上做过（2.27.0、2.27.5、2.28.4 连续三次都是）。
+直接按本地 `VERSION` 算基线会跨错版本，所以基线一律按提交哈希算，而且第一步永远是快进。
+
+```bash
+git switch feat/model-guard
+git fetch origin --prune
+git fetch upstream --tags --prune        # 旧 tag 报 “would clobber existing tag” 属预期：fork 的 tag 与上游同名不同对象
+git status --short --untracked-files=no  # 必须为空
+git rev-list --left-right --count HEAD...origin/feat/model-guard   # 左=本地独有  右=落后
+```
+
+右侧大于 0 且左侧为 0：`git merge --ff-only origin/feat/model-guard`。左侧不为 0 说明本地有未推送的
+独有提交，停下来告诉用户，不要自行合并或丢弃。
+
+确定目标版本和基线：
+
+```bash
+NEW_TAG=$(git ls-remote --tags --refs upstream 'v*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1)
+git merge-base --is-ancestor "$NEW_TAG^{commit}" upstream/production && echo "on production"   # 必须成立
+git ls-remote upstream "refs/tags/$NEW_TAG^{}"                       # NEW_COMMIT（annotated tag 要解引用）
+
+git log --first-parent --format='%h %s' -8 origin/feat/model-guard | grep 'merge: upgrade'   # 上一个 merge 提交
+git rev-parse "<上一个 merge 提交>^2"                                  # OLD_UPSTREAM_COMMIT
+```
+
+本地 tag 可能与上游同名不同对象，所以 `NEW_COMMIT` 以 `ls-remote upstream` 为准。
+
+## 1. 摸清增量
+
+```bash
+OLD=<OLD_UPSTREAM_COMMIT>; NEW=<NEW_COMMIT>
+git rev-list --count $OLD..$NEW; git diff --shortstat $OLD $NEW
+git diff --name-status $OLD $NEW -- backend/migrations
+git diff --stat $OLD $NEW -- frontend/pnpm-lock.yaml frontend/package.json backend/go.mod backend/go.sum
+for t in <区间内的每个 tag>; do git cat-file -p $t | sed -n '5,80p'; done     # 发布说明，含「升级提示」
+```
+
+依赖清单没有变化时，沿用现有 `node_modules` 和 Go 模块缓存，不要重装。
+
+## 2. 审查迁移（决定能不能直接推送）
+
+新增的每条 SQL 都要完整读一遍，再对照发布说明的「升级提示」。关键字扫描只能当线索：
+
+- `DROP TABLE` / `TRUNCATE` / `DELETE FROM` / `DROP COLUMN`，以及用 `UPDATE` 改写既有业务表
+  （例如 `extra = extra - '键'`）→ **清除数据**，关键字扫描不一定能发现 `UPDATE` 这一类。
+- `DROP CONSTRAINT`、`DROP TRIGGER` 后由同一文件重建 → 只是在放宽约束或装触发器，不算删数据。
+  确认新约束是旧约束的超集：沿着同名约束把历次迁移的取值列出来对比。
+- 只有 `CREATE TABLE IF NOT EXISTS`、`ADD COLUMN`、`CREATE INDEX` → 增量。
+- 补号的低序号迁移（`239_`、`243_`）照常应用：运行器以完整文件名为键，区间内既有迁移文件没有被改动
+  就不会触发校验和不匹配。
+
+结论是「全部增量」才能走完第 6 步直接推送：推送会让 CI 发布 `:latest`，而生产的 Watchtower
+在未启用桥接时会自动拉取更新，等于直接上生产。只要有一条清除数据的迁移，就停在推送之前，
+把涉及的表和导出建议告诉用户，由用户决定。发布说明里的回滚注意事项（例如「有待付款订单时
+不要回退」）也要记下来，写进证据文档。
+
+## 3. 合并
+
+先在内存里预演，看清冲突形态再动工作区：
+
+```bash
+git merge-tree --write-tree --name-only HEAD "$NEW_TAG^{commit}"   # 退出码 1 表示有冲突，只列名字，不改工作区
+STAMP=$(date +%Y%m%d-%H%M%S)
+git branch "backup/model-guard-$(tr -d '[:space:]' < backend/cmd/server/VERSION)-$STAMP" HEAD
+git merge --no-ff --no-commit "$NEW_TAG"
+git diff --name-only --diff-filter=U
+```
+
+按类型处理，不要整文件选 `ours`/`theirs`：
+
+| 冲突 | 处理 |
+|---|---|
+| `.github/workflows/*` 或 `.github/workflow-archive/*` 的 modify/delete | 保持删除：`git rm <文件>` |
+| 合并带进来的上游新增 workflow / 归档文件 | 按惯例删除：`git rm -f <文件>`（合并已暂存为新增，必须带 `-f`） |
+| 接线文件内容冲突（`admin.go`、`router.go`、`AppSidebar.vue`、`account_repo.go` 等） | 先留上游新逻辑，再把 Model Guard 那一项放回去；双方各加一项时两项都留 |
+| `backend/internal/server/routes/testdata/admin-route-policy.tsv` | 保留双方，13 行 `codex-eval` 分类必须在；上游新增的行照收 |
+| `.gitignore` | 保留双方：fork 的本地忽略规则 + `docs/` 例外，加上游新增的行 |
+| `README.md` | 取 fork 侧（`git checkout --ours -- README.md`）。fork 首页已整体重写、与上游 README 解耦，历次合并都不改动它 |
+
+上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个）。
+以最终结果为准：`ls .github/workflows` 必须恰好是上面 4 个文件，且没有 `.github/workflow-archive/`。
+`.github/scripts/*`、`.github/ci/*` 是普通脚本，按先例保留。
+
+在 Git Bash 里核对带前导斜杠的标记要用 `git grep -F`（或加 `MSYS_NO_PATHCONV=1`）：MSYS 会把
+`/codex-eval` 这样的参数改写成 Windows 路径，`grep` 得到 0 是误报。
+
+## 4. 合并后检查
+
+```bash
+tr -d '[:space:]' < backend/cmd/server/VERSION            # = 目标版本
+grep -n 'max-old-space-size' Dockerfile                   # 保留 4096
+git diff --cached --name-status --diff-filter=D HEAD | grep -i -E 'codexeval|model-guard|codex_inspection|codex_eval'   # 应为空
+git grep -c 'codex-eval' -- backend/internal/server/routes/testdata/admin-route-policy.tsv   # 13
+git grep -c 'accountEvaluation' -- frontend/src/i18n/locales/en/common.ts frontend/src/i18n/locales/zh/common.ts
+git diff --cached --check                                 # 无冲突标记、无空白错误
+```
+
+12 个接线标记由下一步的 `sync-model-guard.ps1 -VerifyOnly` 逐个检查，不必手工重复。
+
+提交之前，趁 `MERGE_HEAD` 还在，核对合并没有丢掉任何一方的改动。合并结果相对上游应当只差 fork 的增量：
+
+```bash
+# 被 fork 丢弃的上游文件应当只有 .github/ 下的 workflow（输出应为空）
+git diff --cached --name-status MERGE_HEAD | awk -F'\t' '$1=="D"{print $2}' | grep -v '^\.github/'
+
+# 自动合并的文件：fork 相对上游的增量在合并前后应当一致（只会列出手工解决过的文件）
+for f in $(git diff --cached --name-status MERGE_HEAD | awk -F'\t' '$1=="M"{print $2}'); do
+  b=$(git diff --numstat "$OLD" HEAD -- "$f" | awk '{print "+"$1"/-"$2}'); a=$(git diff --cached --numstat MERGE_HEAD -- "$f" | awk '{print "+"$1"/-"$2}')
+  [ "$b" != "$a" ] && echo "DELTA CHANGED  $f  before=$b after=$a"
+done
+```
+
+第一条有输出，或第二条列出了没有手工处理过的文件，说明合并结果不对，回头检查再提交。
+
+## 5. 门禁
+
+四组都要过。任何一组失败就停下修复，不要带病推送。
+
+```bash
+# (a) 接线完整性 + diff 检查 + focused Go 测试 + server 编译（约 5–10 分钟，首次编译更久）
+export GOPROXY=https://goproxy.cn,direct
+pwsh -NoLogo -File tools/upstream/sync-model-guard.ps1 -VerifyOnly
+
+# (b) 可运行的 embed 二进制，留作证据
+cd backend && go build -p 1 -tags embed -trimpath -o ../.local-run/model-guard-<X.Y.Z>.exe ./cmd/server && cd ..
+.local-run/model-guard-<X.Y.Z>.exe -version            # 报告 Sub2API <X.Y.Z>
+
+# (c) 前端：类型检查 + 全量测试（含 check:i18n 依赖的 localeKeyCompleteness）
+cd frontend
+node node_modules/vue-tsc/bin/vue-tsc.js --noEmit
+node node_modules/vitest/vitest.mjs run
+cd ..
+
+# (d) fork 自带的 Model Guard 静态测试
+node --test tests/model-guard-ui.test.cjs tests/model-guard-dom.test.cjs
+```
+
+- (a) 和 (c) 互不依赖，可以一个放后台、一个前台同时跑。
+- 可选预检：Dockerfile 的 `pnpm run build` 最后一步是 `vite build`，本地门禁不覆盖。想提前确认就在
+  `frontend/` 跑 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-<X.Y.Z>`
+  （约半分钟；一定要带 `--outDir`，否则会清空 `backend/internal/web/dist` 里已有的构建）。
+- `pnpm-lock.yaml` 有变化时才重装依赖，并且用创建 `node_modules` 的同一版本增量安装：
+  `corepack pnpm@9.15.4 install --frozen-lockfile --prefer-offline`。pnpm 10/12 会要求清空
+  `node_modules`，无 TTY 时直接中止。
+- Windows 上 `go test ./internal/server/...` 有两个环境相关的失败（符号链接权限、目录 fsync），
+  与合并无关；focused 门禁不含这两个用例，CI 在 Linux 上不受影响。
+
+## 6. 提交并推送
+
+前提：第 2 步结论为「全部增量」，且第 5 步四组全绿。
+
+```bash
+git status --short | grep -v '^[AMDR] '          # 应为空：没有未解决的冲突
+git commit -m "merge: upgrade to Sub2API <X.Y.Z>" -m "Upstream tag vX.Y.Z (<上游提交前 9 位>), <提交数> commits, <文件数> files; crosses <跨过的版本>.
+Keeps Model Guard wiring and the fork workflow set (4 workflows).
+<一句话迁移结论>"
+git push origin feat/model-guard
+```
+
+推送后 `ci.yml` 跑 Model Guard 单测，`docker-image.yml` 创建 `v<X.Y.Z>` tag/Release 并推送
+`:<X.Y.Z>` 和 `:latest`。上游 tag 只留在本地，不要把本地的 `vX.Y.Z` 推到 fork——fork 上同名的
+tag 由 CI 建在 merge 提交上。
+
+`docs/MULTI_DEVICE.md` 5.2 写的是推到 `sync/upstream-<tag>` 分支再开 PR，那是 Actions 自动同步的
+备选路径；日常升级按 `docs/UPGRADING.md` 1.1 和历次证据的做法直接推送 `feat/model-guard`。
+
+## 7. 核对发布
+
+```bash
+node .agents/skills/upstream-upgrade/tools/verify-release.mjs <X.Y.Z> <merge-sha> --wait --json
+```
+
+脚本只发匿名只读请求：该提交的 Actions 运行、origin 上的 tag、Release、GHCR 上两个 tag 的 digest。
+`RESULT PASS` 表示 CI 与镜像构建成功、Release 已发布、`:latest` 与 `:<X.Y.Z>` 是同一个 digest；
+某个 run 明确失败才是 `FAIL`，其余都是 `PENDING`。镜像构建通常要十来分钟。
+
+不要自己写循环反复查询：推送后约半分钟 GitHub 才创建 workflow run，立刻查会得到空列表；
+未认证的 GitHub REST 限额是 60 次/小时，脚本的等待模式已经按每分钟一次、限额不足时自动让行来设计。
+
+脚本放在 `tools/` 而不是惯例的 `scripts/`：仓库 `.gitignore` 有一条裸 `scripts` 规则，会忽略任意层级的
+`scripts/` 目录，放在那里的文件 `git add` 会直接报错。给本 skill 增加脚本时沿用 `tools/`。
+
+## 8. 证据文档
+
+照上一份 `docs/upgrades/` 的结构写 `docs/upgrades/<X.Y.Z>.md`，内容全部来自本次的真实输出：
+
+- 头部：上游 tag 对象与提交、上一个上游提交、merge 提交、备份分支、镜像 digest、上一镜像。
+- 跨过的每个上游版本各一行（提交数、文件数），再加迁移逐条结论、上游亮点、新增可选配置。
+  上游「不需要开启就会生效」的行为变化单独列一张表，这是管理员升级前最需要知道的。
+- 冲突清单与处理方式；门禁结果表（VerifyOnly、各测试包、embed 构建版本、vue-tsc、vitest 文件/用例数、
+  workflow 集合、迁移结论、推送、CI run、镜像构建 run、Release、两个 digest）。
+- 「Built-in update check」「Production update」两行保持 PENDING——那需要管理员会话。
+- 更新路径与回滚路径（上一版本的镜像 tag、迁移是否可撤销、发布说明里的回滚注意事项）。
+
+然后更新三处索引：
+
+- `docs/UPGRADING.md`：第 11 节的「本次/历史证据」链接；文末追加新的一节「<N>. <X.Y.Z> 执行值」
+  （变量块 + 一段说明）。本次新踩的坑写进第 12 节的表或 5.2 的规则里。
+- `docs/UPSTREAM_SYNC.md` 第 6 节：「本次升级证据」指向新文件（2.27.5 那次漏改过，记得核对）。
+- 本 skill：流程有变化或出现新的处理规则时同步修改，不要让它和文档走样。
+
+```bash
+git add docs/upgrades/<X.Y.Z>.md docs/UPGRADING.md docs/UPSTREAM_SYNC.md
+git commit -m "docs: record <X.Y.Z> upgrade evidence [skip ci]"
+git push origin feat/model-guard
+```
+
+`[skip ci]` 必须带：没有它，这次推送会再触发一轮 CI 和镜像构建。
+
+## 9. 向用户汇报
+
+说清楚这几件事：从哪个版本升到哪个版本、跨过了哪些上游版本；冲突在哪、怎么解的；迁移是否增量、
+是否需要升级前导出；上游的行为变化里会影响现有用户的（例如某功能默认值改变、某入口不再接受新请求）；
+门禁结果；以及还差的一步——生产要等管理员在后台点击「立即更新镜像」，回退用上一个版本的镜像 tag。
