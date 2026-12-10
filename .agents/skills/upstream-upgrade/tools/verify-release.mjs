@@ -142,6 +142,18 @@ function localBranchTip() {
   }
 }
 
+// Actions 的 head_sha 查询只认完整哈希：传缩写（手册里的 MERGE_COMMIT 就是 9 位）会静默匹配不到任何 run。
+// 本地有这个提交就补全；没有（比如在另一台没拉取的设备上）则原样使用。
+function resolveFullSha(sha) {
+  try {
+    const full = execFileSync('git', ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { encoding: 'utf8' }).trim()
+    if (/^[0-9a-f]{40}$/.test(full)) return full
+  } catch {
+    // 不是本地对象，按原样查询。
+  }
+  return sha
+}
+
 async function fetchRuns(owner, repo, sha) {
   const data = await getJson(`${API}/repos/${owner}/${repo}/actions/runs?head_sha=${sha}&per_page=50`)
   return (data.workflow_runs ?? []).map((r) => ({
@@ -242,7 +254,10 @@ function judge(out) {
 
 const { owner, repo } = resolveRepo()
 const image = `${owner.toLowerCase()}/${repo}`
-const sha = shaArg || localBranchTip()
+// 省略提交参数时取分支最新提交：推送 merge 之后立刻核对，这样最省事。但证据和 skill 的提交带 [skip ci]，
+// 分支最新提交很快就不再是 merge 提交，所以没有查到 run 时要提醒调用方显式传入 merge 提交。
+const shaFromBranchTip = !shaArg
+const sha = resolveFullSha(shaArg || localBranchTip())
 if (!sha || !/^[0-9a-f]{7,40}$/i.test(sha)) {
   console.error('cannot resolve the merge commit; pass it as the second argument')
   process.exit(2)
@@ -252,6 +267,14 @@ let runs = null
 let runsDoneAt = null
 let lastFingerprint = null
 let lastPrintAt = 0
+
+function noRunsMessage() {
+  if (!shaFromBranchTip) return 'FAIL (no workflow runs were created for this commit)'
+  return (
+    `FAIL (no workflow runs for ${sha.slice(0, 9)}, the current tip of origin/feat/model-guard; ` +
+    'if later commits were pushed with [skip ci], pass the merge commit as the second argument)'
+  )
+}
 
 for (;;) {
   if (!runsDoneAt) {
@@ -278,7 +301,7 @@ for (;;) {
     if (!wait || Date.now() >= limit) {
       report(
         await withImages(base, image),
-        runs.length === 0 ? 'FAIL (no workflow runs were created for this commit)' : 'PENDING',
+        runs.length === 0 ? noRunsMessage() : 'PENDING',
         runs.length === 0 ? 1 : 3,
       )
     }
