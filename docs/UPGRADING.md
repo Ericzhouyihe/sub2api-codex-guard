@@ -149,6 +149,8 @@ git diff --name-only --diff-filter=U       # 必须为空
 9. `README.md` 出现内容冲突时取 fork 侧：fork 首页已整体重写，与上游 README 解耦，历次合并都不改动它。上游紧挨着 fork 改写的区域新增章节时才会冲突（2.28.4 首次发现），对应的功能文档在 `docs/` 里随合并进入。
 10. 合并前可以用 `git merge-tree --write-tree --name-only HEAD "$NEW_TAG^{commit}"` 在内存里预演：只列出冲突文件，不改工作区，退出码 1 表示有冲突（2.28.4 首次使用）。
 11. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
+12. 更新状态组（`backend/internal/service/update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`）冲突时以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边（2.29.1 首次发现）。上游 2.28.5 把安装状态重构成了 Pinia store（`frontend/src/stores/systemUpdate.ts`）：后端三个入口先过 `beginOperation`（待重启返回 `SYSTEM_RESTART_REQUIRED`，进行中返回 `SYSTEM_OPERATION_BUSY`），fork 的 Docker 分支紧随其后，二进制分支照旧 `defer finishOperation()`；前端「立即更新镜像」改走 `updateStore.run('update')`，fork 的「镜像更新已触发」面板和 `/health` 轮询保留为组件本地状态，面板排在只读状态面板之后、「结果未知」告警之前——等待容器重建期间显示等待提示，3 分钟没动静才交给上游的保守告警。上游的 `VersionBadge.lifecycle.spec.ts` 必须原样通过；fork 这条流程由 `VersionBadge.docker.spec.ts` 把守，两者都在 `vitest run` 里。
+13. 上游升 Go 小版本时（2.29.1：1.27.4 → 1.27.5），`backend/go.mod`、三个 Dockerfile 的 `golang:` 镜像和 `security-scan.yml` 的版本断言会随合并进入，合并后用 5.3 的工具链核对命令确认一致；同一提交里把 fork 文档中写明 Go 版本的地方一起改掉。`CONTRIBUTING.md`、`DEV_GUIDE.md` 因此冲突时保 fork 措辞、接受新版本号。
 
 ### 5.3 合并后检查
 
@@ -160,6 +162,8 @@ Select-String -Path backend\internal\server\routes\admin.go -Pattern 'codex-eval
 Select-String -Path frontend\src\components\layout\AppSidebar.vue -Pattern '模型哨兵|codex-eval'
 Select-String -Path frontend\src\router\index.ts -Pattern 'codex-eval|CodexEval'
 (Get-ChildItem .github\workflows).Count                  # 应为 4
+# 工具链核对：go.mod 的 go 指令、三个 Dockerfile 的 golang: 镜像、保留 workflow 里的版本断言必须是同一个版本
+git grep -n -E '^go |go1\.[0-9]+\.[0-9]+|golang:1\.[0-9]+' -- backend/go.mod .github/workflows Dockerfile deploy/Dockerfile backend/Dockerfile
 Select-String -Path frontend\src\i18n\locales\en\common.ts -Pattern 'accountEvaluation'
 (Select-String -Path backend\internal\server\routes\testdata\admin-route-policy.tsv -Pattern 'codex-eval').Count  # 应为 13
 
@@ -368,7 +372,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.28.4 执行证据见 [docs/upgrades/2.28.4.md](upgrades/2.28.4.md)；历史证据见 [docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.29.1 执行证据见 [docs/upgrades/2.29.1.md](upgrades/2.29.1.md)；历史证据见 [docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -417,6 +421,12 @@ docker compose up -d sub2api
 | 想在推送前确认镜像的前端构建能过 | 本地门禁只覆盖 `vue-tsc` 和 `vitest`，Dockerfile 的 `pnpm run build` 还包含 `vite build` | 在 `frontend/` 执行 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-$NEW_VERSION`，产物不覆盖 `backend/internal/web/dist`（2.28.4 首次使用） |
 | 推送后立刻查 Actions，得到空的 run 列表 | GitHub 在推送后约半分钟才创建 workflow run | 等一分钟再查。未认证 REST 限额 60 次/小时，等待期间每分钟只查一次；用 `.agents/skills/upstream-upgrade/tools/verify-release.mjs $NEW_VERSION $MERGE_COMMIT --wait --json` 核对 CI、Release 和两个镜像 tag 的 digest（2.28.4 首次发现） |
 | 给 `.agents/skills/` 下的 skill 加脚本后 `git add` 报 `paths are ignored by one of your .gitignore files` | `.gitignore` 的裸 `scripts` 规则会忽略任意层级的 `scripts/` 目录 | 脚本放在 `.agents/skills/<name>/tools/`。不要改 `.gitignore`（它经常和上游冲突），也不要用 `git add -f`（下次仍会被忽略）（2.28.4 首次发现） |
+| 上游升 Go 小版本后，`security-scan` 的 `Verify Go version` 失败，或镜像构建报 `go.mod requires go >= X (running Y; GOTOOLCHAIN=local)` | `backend/go.mod` 随合并升了版本，但 `security-scan.yml` 的版本断言或某个 Dockerfile 的 `golang:` 镜像没有跟上 | fork 没改过的行会随自动合并进入（2.29.1：三个 Dockerfile 和 `security-scan.yml` 都是），`backend-ci.yml`、`release.yml` 的冲突随之消失。合并后用 5.3 的工具链核对命令确认全链路一致，并同步 fork 文档里的 Go 版本（2.29.1 首次发现） |
+| 本机 Go 命令提示需要新工具链，或开始下载 `go1.27.x` | 上游升了 Go 小版本，本机缓存里没有对应工具链 | 保持 `GOTOOLCHAIN=auto` 并设 `GOPROXY=https://goproxy.cn,direct`，自动下载（约 80 MB）。不要设成 `local`。旧编译缓存作废，首次门禁明显变慢（2.29.1 首次发现） |
+| `CONTRIBUTING.md`、`DEV_GUIDE.md`、`README_CN.md`、`README_EN.md` 内容冲突 | 上游改了工具链版本号或章节名，正好落在 fork 改写过的行上 | 前两者保 fork 措辞、接受新版本号；后两者取 fork 侧（2.29.1 首次发现） |
+| `update_service.go`、`VersionBadge.vue`、`api/admin/system.ts` 内容冲突 | 上游把安装状态重构成了 store，fork 的 Docker 镜像更新流程在同样的位置 | 按 5.2 第 12 条处理，合完跑 `VersionBadge.docker.spec.ts`（2.29.1 首次发现） |
+| 上游 tag 的 `git cat-file -p` 只打出 `chore: bump version` | 该 tag 是轻量 tag，没有内嵌发布说明 | 用 `https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<tag>` 取 Release 正文（2.29.1 首次发现） |
+| 本机 `eslint` 报 `Cannot find module 'vue-eslint-parser'` | 本地 `node_modules` 没有这个解析器，CI 也没有 lint 步骤 | 不作为门禁；前端改动靠 `vue-tsc` 和 `vitest run`（2.29.1 首次发现） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -731,3 +741,45 @@ PRE_UPDATE_EXPORT=none
 > （定时恢复需同时开启全局和账号的自动余额检测）。详见证据文档。
 >
 > 发布结果用 `.agents/skills/upstream-upgrade/tools/verify-release.mjs` 核对，操作清单见同目录的 `SKILL.md`。
+
+## 26. 2.29.1 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.28.4
+NEW_VERSION=2.29.1
+NEW_TAG=v2.29.1
+NEW_COMMIT=731bac249b282db7e05adcefbc908e3c6792cf5e
+MERGE_COMMIT=b83485930
+BACKUP_BRANCH=backup/model-guard-2.28.4-20261213-100547
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.29.1
+IMAGE_DIGEST=sha256:7469faa8a9e974264151fba56703a06cd7abbedf53e694a04cc345b7d31dac89
+EVIDENCE=docs/upgrades/2.29.1.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=413_video_task_history、414_video_task_observations、415_white_label_subsites、416_company_teams、417_pelican_question_banks、418_api_key_allowed_account_ids、418_pelican_question_bank_rounds、419_billing_balance_settlements（均为增量）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（上游从 1.27.4 升级，go.mod、三个 Dockerfile 与 security-scan.yml 的版本断言随合并更新）
+```
+
+> 本次跨过上游 `v2.28.4..v2.29.1`（含 v2.28.5–v2.29.0，171 个提交、558 个文件）。冲突 11 个：
+> 3 个「上游修改、fork 已删除」的 workflow 文件保持删除，`README.md`、`README_EN.md`、`README_CN.md`
+> 取 fork 侧，`CONTRIBUTING.md`、`DEV_GUIDE.md` 保 fork 措辞并接受 Go 1.27.5，更新状态组 3 个文件
+> （`update_service.go`、`VersionBadge.vue`、`system.ts`）以上游的新 store 为底、挂回 fork 的 Docker
+> 镜像更新流程（见 5.2 第 12 条）。另按惯例删除上游新增的 4 个 workflow，`.github/workflows/` 保持
+> fork 的 4 个。前端全量 `vitest run` 699 个文件 / 7366 通过。
+>
+> **上游把 Go 工具链升到 1.27.5。** `go.mod`、三个 Dockerfile 的 `golang:` 镜像和 `security-scan.yml` 的
+> 版本断言由合并带入；fork 文档里写明 Go 版本的 7 处在同一提交里同步为 1.27.5。本机需下载 go1.27.5
+> 工具链，旧编译缓存作废。
+>
+> **本版迁移都是增量。** 413、414 新建视频任务表；415 新建分站表并给 `users` 等加可空列；416 新建团队表、
+> 给 `api_keys` 和 `usage_billing_quotes` 等加可空列、在 `api_keys` 上装只盯着 `team_id` 的触发器，并把
+> `usage_quote_wallet_debit_valid` 重建为旧约束（来自 385）的严格超集；417、两条 418、419 是新建表或带
+> 默认值的列。没有 `DROP TABLE`/`TRUNCATE`/`DELETE FROM`/`DROP COLUMN`，不需要升级前导出。
+> 416 带 `SET LOCAL lock_timeout = '5s'`，拿不到锁会整条回滚、重启后重试，建议低峰期更新。
+>
+> **不用开启就会生效的行为变化。** 充值与兑换共用一个用户入口（旧 `/redeem` 重定向）；上游精确的
+> `upstream_error`/`Upstream request failed` 400 会触发账号故障转移；GPT-6.3 Astra 有了内置价卡和到
+> `max` 的五档推理强度；独立搜索端点不被上游支持时不再冷却整个模型；兼容视频任务统一返回本站任务编号；
+> 更新/回滚进度跨页面保持，断连后显示「结果未知」。白标分站、公司团队、余额合并结算默认关闭，
+> 其中余额合并结算开启后**空名单表示对所有用户生效**。详见证据文档。

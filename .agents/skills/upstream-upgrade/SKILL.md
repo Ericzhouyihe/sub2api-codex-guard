@@ -65,7 +65,17 @@ git diff --stat $OLD $NEW -- frontend/pnpm-lock.yaml frontend/package.json backe
 for t in <区间内的每个 tag>; do git cat-file -p $t | sed -n '5,80p'; done     # 发布说明，含「升级提示」
 ```
 
-依赖清单没有变化时，沿用现有 `node_modules` 和 Go 模块缓存，不要重装。
+轻量 tag（2.29.1 就是）没有内嵌的发布说明，`git cat-file -p` 只会打出提交信息，改用 Releases API：
+
+```bash
+curl -fsS -m 30 https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<tag> \
+  | node -e "const s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.published_at);console.log(j.body)})"
+```
+
+本机 WebFetch 连 `github.com` 会超时，但 `api.github.com` 可达。
+
+依赖清单没有变化时，沿用现有 `node_modules` 和 Go 模块缓存，不要重装。`backend/go.mod` 的 `go` 指令变了
+就是上游升了工具链（2.29.1：1.27.4 → 1.27.5），第 4 步要核对全链路的版本号。
 
 ## 2. 审查迁移（决定能不能直接推送）
 
@@ -78,6 +88,8 @@ for t in <区间内的每个 tag>; do git cat-file -p $t | sed -n '5,80p'; done 
 - 只有 `CREATE TABLE IF NOT EXISTS`、`ADD COLUMN`、`CREATE INDEX` → 增量。
 - 补号的低序号迁移（`239_`、`243_`）照常应用：运行器以完整文件名为键，区间内既有迁移文件没有被改动
   就不会触发校验和不匹配。
+- 既有表上新增触发器（只盯着新列）、`SET LOCAL lock_timeout` → 也是增量。运行器把每个迁移文件放在一个
+  事务里执行（`migrations_runner.go`），拿不到锁会整条回滚并让启动失败，重启后重试，不会留下半截结构。
 
 结论是「全部增量」才能走完第 6 步直接推送：推送会让 CI 发布 `:latest`，而生产的 Watchtower
 在未启用桥接时会自动拉取更新，等于直接上生产。只要有一条清除数据的迁移，就停在推送之前，
@@ -106,6 +118,9 @@ git diff --name-only --diff-filter=U
 | `backend/internal/server/routes/testdata/admin-route-policy.tsv` | 保留双方，13 行 `codex-eval` 分类必须在；上游新增的行照收 |
 | `.gitignore` | 保留双方：fork 的本地忽略规则 + `docs/` 例外，加上游新增的行 |
 | `README.md` | 取 fork 侧（`git checkout --ours -- README.md`）。fork 首页已整体重写、与上游 README 解耦，历次合并都不改动它 |
+| `README_CN.md`、`README_EN.md` | 取 fork 侧（2.29.1 首次出现）。`README_CN.md` 是指向 `README.md` 的跳转页，锚点要对应 fork 首页的章节名：fork 是「快速部署」，上游改成了「快速开始」 |
+| `CONTRIBUTING.md`、`DEV_GUIDE.md` | 保 fork 措辞（指向 fork 的 `ci.yml`、`security-scan.yml`），接受上游改动的版本号。上游升 Go 版本时冲突（2.29.1 首次出现） |
+| `update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`（更新状态组） | 以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边；合完跑 `VersionBadge.docker.spec.ts`。规则见 `docs/UPGRADING.md` 5.2 第 12 条 |
 
 上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个）。
 以最终结果为准：`ls .github/workflows` 必须恰好是上面 4 个文件，且没有 `.github/workflow-archive/`。
@@ -123,9 +138,18 @@ git diff --cached --name-status --diff-filter=D HEAD | grep -i -E 'codexeval|mod
 git grep -c 'codex-eval' -- backend/internal/server/routes/testdata/admin-route-policy.tsv   # 13
 git grep -c 'accountEvaluation' -- frontend/src/i18n/locales/en/common.ts frontend/src/i18n/locales/zh/common.ts
 git diff --cached --check                                 # 无冲突标记、无空白错误
+git grep -n -E '^go |go1\.[0-9]+\.[0-9]+|golang:1\.[0-9]+' -- backend/go.mod .github/workflows Dockerfile deploy/Dockerfile backend/Dockerfile   # 工具链版本号全链路一致
 ```
 
 12 个接线标记由下一步的 `sync-model-guard.ps1 -VerifyOnly` 逐个检查，不必手工重复。
+
+`ci.yml` 和 `docker-image.yml`（根目录 `Dockerfile`，`GOTOOLCHAIN=local`）都按 `go.mod` 选工具链。上游升 Go 小版本时，
+三个 Dockerfile 的 `golang:` 镜像和 fork 保留的 `security-scan.yml` 里的 `go version | grep` 断言会随自动合并
+进入（fork 没改过这些行），`backend-ci.yml`、`release.yml` 的冲突随之消失；漏掉任何一处，`security-scan` 会在
+版本断言失败，镜像构建会报 `go.mod requires go >= X (running Y; GOTOOLCHAIN=local)`。同一提交里把 fork 文档中
+写明 Go 版本的地方一起改掉（`git grep -n -F '1.27.<旧>' -- '*.md'`；历史证据 `docs/upgrades/`、导入记录
+`docs/upstream-*`、`specs/` 不动）：README 两个徽章、
+`docs/MULTI_DEVICE.md`、`docs/lottery.md`、`docs/model-guard.md`，并在提交说明里单列。
 
 提交之前，趁 `MERGE_HEAD` 还在，核对合并没有丢掉任何一方的改动。合并结果相对上游应当只差 fork 的增量：
 
@@ -144,7 +168,7 @@ done
 
 ## 5. 门禁
 
-四组都要过。任何一组失败就停下修复，不要带病推送。
+五组都要过。任何一组失败就停下修复，不要带病推送。
 
 ```bash
 # (a) 接线完整性 + diff 检查 + focused Go 测试 + server 编译（约 5–10 分钟，首次编译更久）
@@ -163,9 +187,18 @@ cd ..
 
 # (d) fork 自带的 Model Guard 静态测试
 node --test tests/model-guard-ui.test.cjs tests/model-guard-dom.test.cjs
+
+# (e) 更新状态组的 Go 测试（focused 门禁的 -run 模式不含它们）
+cd backend && go test -p 1 -tags unit ./internal/service -run 'TestUpdateService' -count=1 \
+  && go test -p 1 -tags unit ./internal/handler/admin -run 'TestSystemHandler' -count=1 && cd ..
 ```
 
 - (a) 和 (c) 互不依赖，可以一个放后台、一个前台同时跑。
+- 上游升了 Go 小版本时，本机 `GOTOOLCHAIN=auto` 会按 `go.mod` 下载新工具链（约 80 MB，走 `goproxy.cn`
+  十几秒）；旧工具链的编译缓存全部作废，(a) 会明显变慢。
+- (e) 的 `TestUpdateServiceRequiresRestartBeforeNextMutation` 在 Windows 上按测试自身的条件跳过（就地替换
+  可执行文件需要 Unix 的 rename 语义），CI 的 Linux 上会执行。fork 的 Docker 镜像更新流程和上游的安装状态机
+  都在这 27 个用例里，更新状态组有冲突时必跑。
 - 可选预检：Dockerfile 的 `pnpm run build` 最后一步是 `vite build`，本地门禁不覆盖。想提前确认就在
   `frontend/` 跑 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-<X.Y.Z>`
   （约半分钟；一定要带 `--outDir`，否则会清空 `backend/internal/web/dist` 里已有的构建）。
@@ -177,7 +210,7 @@ node --test tests/model-guard-ui.test.cjs tests/model-guard-dom.test.cjs
 
 ## 6. 提交并推送
 
-前提：第 2 步结论为「全部增量」，且第 5 步四组全绿。
+前提：第 2 步结论为「全部增量」，且第 5 步五组全绿。
 
 ```bash
 git status --short | grep -v '^[AMDR] '          # 应为空：没有未解决的冲突
