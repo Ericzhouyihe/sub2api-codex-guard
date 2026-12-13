@@ -36,7 +36,7 @@
 
 ## 3. 新设备首次配置
 
-1. 安装 Git、PowerShell 7、Go 1.27.4、Node.js 24、pnpm 9.15.4。需要本地构建 Docker 镜像时再安装 Docker。
+1. 安装 Git、PowerShell 7、Go 1.27.5、Node.js 24、pnpm 9.15.4。需要本地构建 Docker 镜像时再安装 Docker。
 2. 克隆仓库并进入 `feat/model-guard`：
 
    ```powershell

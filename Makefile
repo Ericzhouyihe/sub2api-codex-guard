@@ -1,6 +1,7 @@
 .PHONY: build build-backend build-frontend test test-backend test-frontend test-frontend-critical
 
 FRONTEND_CRITICAL_VITEST := \
+	src/components/common/__tests__/VersionBadge.lifecycle.spec.ts \
 	src/stores/__tests__/newFeatureNotices.spec.ts \
 	src/components/account/__tests__/UpstreamCostGuardCard.spec.ts \
 	src/components/admin/operations/__tests__/AccountOpsBalanceStatus.spec.ts \
@@ -108,6 +109,7 @@ FRONTEND_CRITICAL_VITEST := \
 	src/views/admin/__tests__/AccountsView.lite.spec.ts \
 	src/api/__tests__/admin.accounts.upstreamBillingProbe.spec.ts \
 	src/views/admin/__tests__/AccountsView.bulkEdit.spec.ts \
+	src/views/admin/__tests__/AccountsView.batchWhitelist.spec.ts \
 	src/views/admin/__tests__/AccountsView.declarationRefresh.spec.ts \
 	src/views/admin/__tests__/AccountsView.newAPIConfig.spec.ts \
 	src/utils/__tests__/accountUpstreamModelAutoSync.spec.ts \

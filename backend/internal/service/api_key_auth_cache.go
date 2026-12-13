@@ -9,6 +9,7 @@ type APIKeyAuthSnapshot struct {
 	APIKeyID          int64                    `json:"api_key_id"`
 	UserID            int64                    `json:"user_id"`
 	GroupIDs          []int64                  `json:"group_ids,omitempty"`
+	AllowedAccountIDs []int64                  `json:"allowed_account_ids,omitempty"`
 	GroupID           *int64                   `json:"group_id,omitempty"`
 	Name              string                   `json:"name"`
 	Status            string                   `json:"status"`
@@ -36,6 +37,7 @@ type APIKeyAuthSnapshot struct {
 
 // APIKeyAuthUserSnapshot 用户快照
 type APIKeyAuthUserSnapshot struct {
+	SubsiteID     *int64  `json:"subsite_id,omitempty"`
 	ID            int64   `json:"id"`
 	Status        string  `json:"status"`
 	Role          string  `json:"role"`

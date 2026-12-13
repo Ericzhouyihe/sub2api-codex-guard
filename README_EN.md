@@ -9,7 +9,7 @@
 A multi-account AI API gateway based on Sub2API. It retains Sub2API's account, API key, billing, scheduling and admin capabilities, and adds candy tests, fingerprint detection, history, scheduled inspections and degraded-model control.
 
 [![Version](https://img.shields.io/badge/version-2.24.3-2496ED.svg)](https://github.com/Ericzhouyihe/sub2api-codex-guard)
-[![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8.svg)](https://golang.org/)
+[![Go](https://img.shields.io/badge/Go-1.27.5-00ADD8.svg)](https://golang.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/license-LGPL--3.0-blue.svg)](LICENSE)
 

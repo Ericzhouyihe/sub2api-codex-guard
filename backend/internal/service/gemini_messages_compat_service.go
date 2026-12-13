@@ -72,6 +72,7 @@ var geminiVertexResponseOptions = antigravity.ResponseTransformOptions{
 }
 
 type GeminiMessagesCompatService struct {
+	upstreamBridge            *OpenAIGatewayService
 	accountRepo               AccountRepository
 	groupRepo                 GroupRepository
 	cache                     GatewayCache
@@ -505,12 +506,11 @@ func (s *GeminiMessagesCompatService) hydrateSelectedAccount(ctx context.Context
 func (s *GeminiMessagesCompatService) listSchedulableAccountsOnce(ctx context.Context, groupID *int64, platform string, hasForcePlatform bool) (accountsResult []Account, resultErr error) {
 	if primaryID, constrained := primaryOnlyGroupFromContext(ctx); constrained {
 		groupID = &primaryID
-		// Snapshot slices can be shared with other requests. Filter into a new
-		// slice before any model usage precheck or forced-platform fallback.
-		defer func() {
-			accountsResult = filterAPIKeyGroupAccounts(ctx, accountsResult)
-		}()
 	}
+	// Filter before any model usage precheck or forced-platform fallback.
+	defer func() {
+		accountsResult = filterAPIKeyGroupAccounts(ctx, accountsResult)
+	}()
 	if s.schedulerSnapshot != nil {
 		accounts, _, err := s.schedulerSnapshot.ListSchedulableAccounts(ctx, groupID, platform, hasForcePlatform)
 		return accounts, err
@@ -586,6 +586,9 @@ func (s *GeminiMessagesCompatService) HasAntigravityAccounts(ctx context.Context
 }
 
 func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Context, account *Account, body []byte) (*ForwardResult, error) {
+	if account.UsesGeminiUpstreamBridge() {
+		return s.forwardGeminiCompatible(ctx, c, account, body, APIProtocolAnthropic)
+	}
 	if err := account.ValidateInitialProxy(); err != nil {
 		return nil, err
 	}
@@ -1188,6 +1191,9 @@ func isGeminiSignatureRelatedError(respBody []byte) bool {
 }
 
 func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.Context, account *Account, originalModel string, action string, stream bool, body []byte) (*ForwardResult, error) {
+	if account.UsesGeminiUpstreamBridge() {
+		return s.forwardGeminiNativeViaCompatible(ctx, c, account, originalModel, action, stream, body)
+	}
 	if err := account.ValidateInitialProxy(); err != nil {
 		return nil, err
 	}

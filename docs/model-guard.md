@@ -54,7 +54,7 @@
 
 ## 本地验证
 
-使用仓库要求的 Go 1.27.4、Node >=22 和兼容现有锁文件的 pnpm。开发机若全局安装了 pnpm 12，旧 `package.json` 中的 `pnpm.overrides` 不再被读取；不要为这个功能随意重写锁文件。可显式使用 pnpm 9.15.4 执行：
+使用仓库要求的 Go 1.27.5、Node >=22 和兼容现有锁文件的 pnpm。开发机若全局安装了 pnpm 12，旧 `package.json` 中的 `pnpm.overrides` 不再被读取；不要为这个功能随意重写锁文件。可显式使用 pnpm 9.15.4 执行：
 
 ```powershell
 # frontend 目录
