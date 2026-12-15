@@ -372,7 +372,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.29.1 执行证据见 [docs/upgrades/2.29.1.md](upgrades/2.29.1.md)；历史证据见 [docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.29.5 执行证据见 [docs/upgrades/2.29.5.md](upgrades/2.29.5.md)；历史证据见 [docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -426,6 +426,8 @@ docker compose up -d sub2api
 | `CONTRIBUTING.md`、`DEV_GUIDE.md`、`README_CN.md`、`README_EN.md` 内容冲突 | 上游改了工具链版本号或章节名，正好落在 fork 改写过的行上 | 前两者保 fork 措辞、接受新版本号；后两者取 fork 侧（2.29.1 首次发现） |
 | `update_service.go`、`VersionBadge.vue`、`api/admin/system.ts` 内容冲突 | 上游把安装状态重构成了 store，fork 的 Docker 镜像更新流程在同样的位置 | 按 5.2 第 12 条处理，合完跑 `VersionBadge.docker.spec.ts`（2.29.1 首次发现） |
 | 上游 tag 的 `git cat-file -p` 只打出 `chore: bump version` | 该 tag 是轻量 tag，没有内嵌发布说明 | 用 `https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<tag>` 取 Release 正文（2.29.1 首次发现） |
+| 上游 tag 的 `git cat-file -p` 直接给出发布说明 | 该 tag 是 annotated tag（2.29.5 与 2.29.1 相反） | 直接用 tag message 作为发布说明，不必调用 Releases API（2.29.5 首次发现） |
+| 未认证 GitHub REST 返回 403，取不到 Release 正文 | 本机此前已用尽 60 次/小时的匿名限额 | 优先从 annotated tag 取说明；必须用 API 时等限额恢复。`verify-release.mjs --wait` 已按限额让行重试（2.29.5 首次发现） |
 | 本机 `eslint` 报 `Cannot find module 'vue-eslint-parser'` | 本地 `node_modules` 没有这个解析器，CI 也没有 lint 步骤 | 不作为门禁；前端改动靠 `vue-tsc` 和 `vitest run`（2.29.1 首次发现） |
 
 ## 13. 历史执行值：2.21.5
@@ -783,3 +785,37 @@ GO_TOOLCHAIN=1.27.5（上游从 1.27.4 升级，go.mod、三个 Dockerfile 与 s
 > `max` 的五档推理强度；独立搜索端点不被上游支持时不再冷却整个模型；兼容视频任务统一返回本站任务编号；
 > 更新/回滚进度跨页面保持，断连后显示「结果未知」。白标分站、公司团队、余额合并结算默认关闭，
 > 其中余额合并结算开启后**空名单表示对所有用户生效**。详见证据文档。
+
+## 27. 2.29.5 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.29.1
+NEW_VERSION=2.29.5
+NEW_TAG=v2.29.5
+NEW_COMMIT=7a660095800b93ca162682d7b3b35a7ccf265bc9
+MERGE_COMMIT=6ca00c25e
+BACKUP_BRANCH=backup/model-guard-2.29.1-20261215-091032
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.29.5
+IMAGE_DIGEST=sha256:2ee605be6b775a2c37bbcd37c33025ca854d42aa6d52db9b02a1fca4ceb9cb5e
+EVIDENCE=docs/upgrades/2.29.5.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=420_usage_discount、421_oauth_apps（均为增量）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨过上游 `v2.29.1..v2.29.5`（含 v2.29.2–v2.29.4，55 个提交、161 个文件）。冲突只有 1 个：
+> `.github/workflow-archive/README.md`「上游修改、fork 已删除」，按惯例保持删除；另删除上游新增的
+> 归档 `pr1334-platform-picker-ui.yml`。上游本次没有新增 workflow，`.github/workflows/` 保持 fork 的
+> 4 个。接线文件全部自动合并，Model Guard 的 13 行路由分类完整，上游新增的 7 行（`persistent-probe`
+> 与用量优惠）一并保留。前端全量 `vitest run` 703 个文件 / 7392 通过。
+>
+> **本版迁移都是增量。** 420 新建用量优惠策略与发放表，写入默认关闭的单例行；421 新建内嵌应用
+> OAuth 的五张表、索引和三个 `api_keys` 触发器。触发器只作用于用户状态变化和 `app:%` 托管 Key，
+> 存量普通 Key 不受影响；没有 `DROP TABLE`/`TRUNCATE`/`DELETE FROM`/`DROP COLUMN`，不需要升级前导出。
+>
+> **不用开启就会生效的行为变化。** OpenAI API Key 账号支持 Files 与音频输入（仅非托管、非 Codex
+> 协议、非自适应、支持 Responses 的账号）；原生搜索证据照常观测但不按工具计费；用户仪表盘显示昨日
+> 全站名次（只读、只显示本人）；内嵌应用 OAuth 默认没有应用，需管理员创建。用量优惠默认关闭。
+> 详见证据文档。

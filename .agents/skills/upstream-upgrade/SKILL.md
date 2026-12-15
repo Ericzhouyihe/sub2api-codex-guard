@@ -65,14 +65,16 @@ git diff --stat $OLD $NEW -- frontend/pnpm-lock.yaml frontend/package.json backe
 for t in <区间内的每个 tag>; do git cat-file -p $t | sed -n '5,80p'; done     # 发布说明，含「升级提示」
 ```
 
-轻量 tag（2.29.1 就是）没有内嵌的发布说明，`git cat-file -p` 只会打出提交信息，改用 Releases API：
+annotated tag（2.29.5 就是）用 `git cat-file -p <tag>` 直接取 tag message 作为发布说明。轻量 tag
+（2.29.1 就是）没有内嵌的发布说明，`git cat-file -p` 只会打出提交信息，改用 Releases API：
 
 ```bash
 curl -fsS -m 30 https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<tag> \
   | node -e "const s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.published_at);console.log(j.body)})"
 ```
 
-本机 WebFetch 连 `github.com` 会超时，但 `api.github.com` 可达。
+本机 WebFetch 连 `github.com` 会超时，但 `api.github.com` 可达。未认证 REST 限额 60 次/小时，用尽后返回
+403；此时优先改用 annotated tag 的 tag message，`verify-release.mjs --wait` 已按限额让行重试。
 
 依赖清单没有变化时，沿用现有 `node_modules` 和 Go 模块缓存，不要重装。`backend/go.mod` 的 `go` 指令变了
 就是上游升了工具链（2.29.1：1.27.4 → 1.27.5），第 4 步要核对全链路的版本号。
