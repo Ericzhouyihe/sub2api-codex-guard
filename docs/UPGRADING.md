@@ -372,7 +372,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.29.6 执行证据见 [docs/upgrades/2.29.6.md](upgrades/2.29.6.md)；历史证据见 [docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.30.1 执行证据见 [docs/upgrades/2.30.1.md](upgrades/2.30.1.md)；历史证据见 [docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -429,6 +429,9 @@ docker compose up -d sub2api
 | 上游 tag 的 `git cat-file -p` 直接给出发布说明 | 该 tag 是 annotated tag（2.29.5 与 2.29.1 相反） | 直接用 tag message 作为发布说明，不必调用 Releases API（2.29.5 首次发现） |
 | 未认证 GitHub REST 返回 403，取不到 Release 正文 | 本机此前已用尽 60 次/小时的匿名限额 | 优先从 annotated tag 取说明；必须用 API 时等限额恢复。`verify-release.mjs --wait` 已按限额让行重试（2.29.5 首次发现） |
 | 本机 `eslint` 报 `Cannot find module 'vue-eslint-parser'` | 本地 `node_modules` 没有这个解析器，CI 也没有 lint 步骤 | 不作为门禁；前端改动靠 `vue-tsc` 和 `vitest run`（2.29.1 首次发现） |
+| `sync-model-guard.ps1 -VerifyOnly` 在第一步 `git diff --cached --check` 就中止，报上游新增测试夹具 `new blank line at EOF`（2.30.1：`backend/internal/service/testdata/anthropic_compaction/stream.sse`） | SSE 等协议夹具以空行结尾是数据约定（事件终止符），原检查覆盖全部暂存文件 | 脚本自 2.30.1 起在合并进行中（有 `MERGE_HEAD`）只对与上游有差异的索引项做 `--check`，无合并时行为不变。不要改上游夹具（会破坏上游测试），也不要改 `.gitattributes`（上游文件，会产生 fork 增量）（2.30.1 首次发现） |
+| 代理 shell 里 `go` 报 `The term 'go' is not recognized` | 代理 shell 不加载用户 PATH，注册表 PATH 也没有 Go；本机装在 `D:\tools\go\bin` | 门禁前 `$env:PATH = "D:\tools\go\bin;$env:PATH"`；`GOTOOLCHAIN=auto` 按 `go.mod` 选工具链（2.29.6 首次发现，2.30.1 写入流程） |
+| 开始升级时工作区里有上次升级写完却没提交的证据文档 | 上一轮在第 8 步提交前中断，`git status --untracked-files=no` 不为空 | 先按第 8 步把它补提交（`docs: record <上一版> upgrade evidence [skip ci]`）并推送，再建备份分支合并；不要 stash 后带进合并（2.30.1 首次发现） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -852,3 +855,42 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > **不用开启就会生效的行为变化。** 非 `simple` 模式下 OpenAI 视频创建请求改为预扣，成功结算、明确失败
 > 退款，余额不足会更早被拒绝；OAuth 应用入口移入「智能运维」并默认隐藏；Astra 音视频和 Files 上传按上游
 > 能力路由。迁移写入需显式授权只影响多机 LB 滚动升级。详见证据文档。
+
+## 29. 2.30.1 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.29.6
+NEW_VERSION=2.30.1
+NEW_TAG=v2.30.1
+NEW_COMMIT=ea1035087be12e91659a45cc7ce001cc2d16981d
+MERGE_COMMIT=6277a9099
+BACKUP_BRANCH=backup/model-guard-2.29.6-20261218-091533
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.30.1
+IMAGE_DIGEST=sha256:5a2e13095e0e5fe622e395c9212e4d32487670dd37a093144ee2aac6f0d5cd99
+EVIDENCE=docs/upgrades/2.30.1.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=429_team_deposit_reservations、430_team_deposit_indexes_notx、431_catfk_orders（均为增量；430 为非事务 CONCURRENTLY 建索引）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨过上游 `v2.29.6..v2.30.1`（中间一个 tag `v2.30.0`，142 个提交、414 个文件）。冲突 6 个，
+> 全是 `.github/workflows/*` 的 modify/delete，按惯例保持删除；上游本次没有新增 workflow 或归档文件，
+> `.github/workflows/` 保持 fork 的 4 个。接线文件全部自动合并，Model Guard 的 13 行路由分类完整。
+> 前端全量 `vitest run` 715 个文件 / 7514 通过。新增依赖 `github.com/MoeForge/moego v0.1.0-alpha.1`
+>（video_read 桥接的 MP4 解析，功能默认关）。
+>
+> **本版迁移都是增量。** 429 给 `personal_transfer_leases` 加两列一条约束、新建 `team_deposit_windows`；
+> 430 非事务并发建三个索引（中途失败会留下 INVALID 索引且重试不自愈，需手工 `DROP INDEX CONCURRENTLY`）；
+> 431 新建云猫卡网订单表。没有 `DROP TABLE`/`TRUNCATE`/`DELETE FROM`/`DROP COLUMN`，不需要升级前导出。
+> 多机 LB 的 follower 回退到 2.29.6 时注意 `DATABASE_MIGRATION_MODE=validate` 会拒绝启动。
+>
+> **不用开启就会生效的行为变化。** 上游 400「No available accounts」改为换号、耗尽返回 503；OpenAI API-key
+> 余额不足 403 冷却 10 分钟；Anthropic 非流式请求客户端断开后继续等上游最长 1800s 并计费（可设 0 关闭）；
+> Anthropic 压缩请求开始计入计费；首字计时起点改为上游开始思考时刻；MCP 的 Host 必须与 `MCP_PUBLIC_URL`
+> 一致否则 403。详见证据文档。
+>
+> **新坑。** 上游 SSE 夹具以空行结尾，`sync-model-guard.ps1 -VerifyOnly` 的 `git diff --cached --check` 误报并
+> 中止；脚本自本提交起在合并进行中只检查与上游有差异的索引项。上次 2.29.6 的证据文档在工作区里未提交，
+> 本次先补提交再合并。

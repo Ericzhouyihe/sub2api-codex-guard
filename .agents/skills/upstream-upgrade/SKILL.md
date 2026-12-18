@@ -42,6 +42,9 @@ git rev-list --left-right --count HEAD...origin/feat/model-guard   # 左=本地�
 右侧大于 0 且左侧为 0：`git merge --ff-only origin/feat/model-guard`。左侧不为 0 说明本地有未推送的
 独有提交，停下来告诉用户，不要自行合并或丢弃。
 
+`git status` 不为空、但改动的正是上次升级写完没提交的证据文档（`docs/upgrades/<上一版>.md` 和两处索引）时，
+先按第 8 步把它补提交（`docs: record <上一版> upgrade evidence [skip ci]`）并推送，再继续；不要 stash 后带进合并。
+
 确定目标版本和基线：
 
 ```bash
@@ -124,7 +127,9 @@ git diff --name-only --diff-filter=U
 | `CONTRIBUTING.md`、`DEV_GUIDE.md` | 保 fork 措辞（指向 fork 的 `ci.yml`、`security-scan.yml`），接受上游改动的版本号。上游升 Go 版本时冲突（2.29.1 首次出现） |
 | `update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`（更新状态组） | 以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边；合完跑 `VersionBadge.docker.spec.ts`。规则见 `docs/UPGRADING.md` 5.2 第 12 条 |
 
-上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个）。
+上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个，2.30.1 只有 6 个）。
+上游本次没改的 workflow / 归档文件会在合并里自动保持删除，既不出现在冲突里，也不需要 `git rm`；
+只有 modify/delete 冲突和上游新增的才要处理（2.30.1：6 个冲突、0 个新增）。
 以最终结果为准：`ls .github/workflows` 必须恰好是上面 4 个文件，且没有 `.github/workflow-archive/`。
 `.github/scripts/*`、`.github/ci/*` 是普通脚本，按先例保留。
 
@@ -139,9 +144,14 @@ grep -n 'max-old-space-size' Dockerfile                   # 保留 4096
 git diff --cached --name-status --diff-filter=D HEAD | grep -i -E 'codexeval|model-guard|codex_inspection|codex_eval'   # 应为空
 git grep -c 'codex-eval' -- backend/internal/server/routes/testdata/admin-route-policy.tsv   # 13
 git grep -c 'accountEvaluation' -- frontend/src/i18n/locales/en/common.ts frontend/src/i18n/locales/zh/common.ts
-git diff --cached --check                                 # 无冲突标记、无空白错误
+git diff --cached --check                                 # 无冲突标记、无空白错误（上游 *.sse 夹具尾部的空行是事件终止符，裸跑会误报）
 git grep -n -E '^go |go1\.[0-9]+\.[0-9]+|golang:1\.[0-9]+' -- backend/go.mod .github/workflows Dockerfile deploy/Dockerfile backend/Dockerfile   # 工具链版本号全链路一致
 ```
+
+`git diff --cached --check` 对上游带进来的协议夹具可能误报（2.30.1：`backend/internal/service/testdata/anthropic_compaction/stream.sse`
+以空行结尾，是 SSE 事件终止符，去掉会破坏上游测试）。`sync-model-guard.ps1` 自 2.30.1 起在合并进行中只对与 `MERGE_HEAD`
+有差异的索引项做 `--check`（与上游 blob 相同的文件不可能含 fork 引入的空白错误或冲突标记）；手工核对时同样只看
+`git diff --cached --check HEAD -- <fork 有增量的文件>`。不要改上游夹具，也不要改 `.gitattributes`（上游文件，会产生 fork 增量）。
 
 12 个接线标记由下一步的 `sync-model-guard.ps1 -VerifyOnly` 逐个检查，不必手工重复。
 
@@ -174,6 +184,7 @@ done
 
 ```bash
 # (a) 接线完整性 + diff 检查 + focused Go 测试 + server 编译（约 5–10 分钟，首次编译更久）
+$env:PATH = "D:\tools\go\bin;$env:PATH"   # 代理 shell 的 PATH 里没有 go（注册表 PATH 和 profile 也没有）
 export GOPROXY=https://goproxy.cn,direct
 pwsh -NoLogo -File tools/upstream/sync-model-guard.ps1 -VerifyOnly
 
@@ -221,6 +232,9 @@ Keeps Model Guard wiring and the fork workflow set (4 workflows).
 <一句话迁移结论>"
 git push origin feat/model-guard
 ```
+
+门禁脚本等 fork 工具的小修正并入 merge 提交，不要单独提交：`verify-release.mjs` 按 `head_sha` 找 run，
+并要求 origin 上的 tag 与传入的 merge 提交一致，推送的 tip 必须就是 merge 提交（2.30.1）。
 
 推送后 `ci.yml` 跑 Model Guard 单测，`docker-image.yml` 创建 `v<X.Y.Z>` tag/Release 并推送
 `:<X.Y.Z>` 和 `:latest`。上游 tag 只留在本地，不要把本地的 `vX.Y.Z` 推到 fork——fork 上同名的
