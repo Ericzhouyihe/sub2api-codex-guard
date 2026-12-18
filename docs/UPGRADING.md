@@ -372,7 +372,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.29.5 执行证据见 [docs/upgrades/2.29.5.md](upgrades/2.29.5.md)；历史证据见 [docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.29.6 执行证据见 [docs/upgrades/2.29.6.md](upgrades/2.29.6.md)；历史证据见 [docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -819,3 +819,36 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > 协议、非自适应、支持 Responses 的账号）；原生搜索证据照常观测但不按工具计费；用户仪表盘显示昨日
 > 全站名次（只读、只显示本人）；内嵌应用 OAuth 默认没有应用，需管理员创建。用量优惠默认关闭。
 > 详见证据文档。
+
+## 28. 2.29.6 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.29.5
+NEW_VERSION=2.29.6
+NEW_TAG=v2.29.6
+NEW_COMMIT=bad1edee867ec1055bb9d1ab6013455b8a6d2c9f
+MERGE_COMMIT=97650fa66
+BACKUP_BRANCH=backup/model-guard-2.29.5-20261217-164647
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.29.6
+IMAGE_DIGEST=sha256:f5c585515520cd05f2ff769b54b4232eb237a96cc4326f2a65861d1181aea14f
+EVIDENCE=docs/upgrades/2.29.6.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=422_oauth_apps_smart_ops_sidebar_default_hidden、423_video_precharges、424_team_owner_pause、425_team_member_policy、426_team_invitation_delivery、427_team_access_requests、428_team_activity（均为增量；422 只追加一个隐藏菜单项）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨过上游 `v2.29.5..v2.29.6`（中间没有其它 tag，39 个提交、191 个文件）。冲突只有 1 个：
+> `.github/workflows/backend-ci.yml`「上游修改、fork 已删除」，按惯例保持删除；另按惯例删除上游新增的
+> 16 个 workflow 和 47 个归档文件，`.github/workflows/` 保持 fork 的 4 个。接线文件全部自动合并，
+> Model Guard 的 13 行路由分类完整，上游新增的 14 行一并保留。前端全量 `vitest run` 707 个文件 /
+> 7434 通过。
+>
+> **本版迁移都是增量。** 422 把 `/admin/oauth-apps` 追加进智能运维的隐藏清单，是唯一改写既有行的迁移，
+> 只追加不删除，可在侧边栏设置里改回；423–428 新建视频预扣、团队策略、团队申请、团队活动相关的表、
+> 列、索引和触发器。没有 `DROP TABLE`/`TRUNCATE`/`DELETE FROM`/`DROP COLUMN`，不需要升级前导出。
+>
+> **不用开启就会生效的行为变化。** 非 `simple` 模式下 OpenAI 视频创建请求改为预扣，成功结算、明确失败
+> 退款，余额不足会更早被拒绝；OAuth 应用入口移入「智能运维」并默认隐藏；Astra 音视频和 Files 上传按上游
+> 能力路由。迁移写入需显式授权只影响多机 LB 滚动升级。详见证据文档。
