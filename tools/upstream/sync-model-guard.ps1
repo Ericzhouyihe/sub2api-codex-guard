@@ -108,6 +108,22 @@ function Assert-DiffCheck {
         throw 'git diff --check found whitespace errors or conflict markers in unstaged changes.'
     }
 
+    # During a merge, index entries whose blob equals MERGE_HEAD are pure upstream content (for example
+    # SSE fixtures that end with the event-terminating blank line). They cannot carry fork-introduced
+    # whitespace errors, so the staged check (index vs HEAD) is limited to the fork delta.
+    $mergeHead = (& git rev-parse --verify --quiet MERGE_HEAD)
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($mergeHead)) {
+        $forkDelta = @(& git -c core.quotepath=false diff --cached --name-only --diff-filter=d $mergeHead)
+        Assert-GitSuccess 'diff --cached --name-only MERGE_HEAD'
+        if ($forkDelta.Count -gt 0) {
+            & git diff --cached --check HEAD -- $forkDelta
+            if ($LASTEXITCODE -ne 0) {
+                throw 'git diff --cached --check found whitespace errors or conflict markers in staged fork changes.'
+            }
+        }
+        return
+    }
+
     & git diff --cached --check
     if ($LASTEXITCODE -ne 0) {
         throw 'git diff --cached --check found whitespace errors or conflict markers in staged changes.'
