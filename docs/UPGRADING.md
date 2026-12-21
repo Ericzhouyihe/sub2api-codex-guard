@@ -151,6 +151,7 @@ git diff --name-only --diff-filter=U       # 必须为空
 11. 重新执行 5.3 和 6.1，直到无冲突且测试通过。
 12. 更新状态组（`backend/internal/service/update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`）冲突时以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边（2.29.1 首次发现）。上游 2.28.5 把安装状态重构成了 Pinia store（`frontend/src/stores/systemUpdate.ts`）：后端三个入口先过 `beginOperation`（待重启返回 `SYSTEM_RESTART_REQUIRED`，进行中返回 `SYSTEM_OPERATION_BUSY`），fork 的 Docker 分支紧随其后，二进制分支照旧 `defer finishOperation()`；前端「立即更新镜像」改走 `updateStore.run('update')`，fork 的「镜像更新已触发」面板和 `/health` 轮询保留为组件本地状态，面板排在只读状态面板之后、「结果未知」告警之前——等待容器重建期间显示等待提示，3 分钟没动静才交给上游的保守告警。上游的 `VersionBadge.lifecycle.spec.ts` 必须原样通过；fork 这条流程由 `VersionBadge.docker.spec.ts` 把守，两者都在 `vitest run` 里。
 13. 上游升 Go 小版本时（2.29.1：1.27.4 → 1.27.5），`backend/go.mod`、三个 Dockerfile 的 `golang:` 镜像和 `security-scan.yml` 的版本断言会随合并进入，合并后用 5.3 的工具链核对命令确认一致；同一提交里把 fork 文档中写明 Go 版本的地方一起改掉。`CONTRIBUTING.md`、`DEV_GUIDE.md` 因此冲突时保 fork 措辞、接受新版本号。
+14. `deploy/docker-compose.local.yml`、`deploy/.env.example` 内容冲突时**双方都留**，不要选边：上游加的是部署参数（2.30.5：`stop_grace_period`、`SERVER_GRACEFUL_SHUTDOWN_TIMEOUT`/`SERVER_SHUTDOWN_DRAIN_DELAY` 透传），fork 加的是 Watchtower 镜像更新接线（镜像源、`pull_policy`、label、`SUB2API_DEPLOYMENT`、`WATCHTOWER_HTTP_API_*`、整个 `watchtower` 服务）。两边都紧挨 `restart:`/`SERVER_MODE=` 插入才会冲突；把上游新增行放在前面、fork 行紧随其后，合完跑 `docker compose -f deploy/docker-compose.local.yml config --quiet`（占位密码），并核对没有重复键（2.30.5 首次发现）。
 
 ### 5.3 合并后检查
 
@@ -372,7 +373,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.30.1 执行证据见 [docs/upgrades/2.30.1.md](upgrades/2.30.1.md)；历史证据见 [docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.30.5 执行证据见 [docs/upgrades/2.30.5.md](upgrades/2.30.5.md)；历史证据见 [docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -432,6 +433,9 @@ docker compose up -d sub2api
 | `sync-model-guard.ps1 -VerifyOnly` 在第一步 `git diff --cached --check` 就中止，报上游新增测试夹具 `new blank line at EOF`（2.30.1：`backend/internal/service/testdata/anthropic_compaction/stream.sse`） | SSE 等协议夹具以空行结尾是数据约定（事件终止符），原检查覆盖全部暂存文件 | 脚本自 2.30.1 起在合并进行中（有 `MERGE_HEAD`）只对与上游有差异的索引项做 `--check`，无合并时行为不变。不要改上游夹具（会破坏上游测试），也不要改 `.gitattributes`（上游文件，会产生 fork 增量）（2.30.1 首次发现） |
 | 代理 shell 里 `go` 报 `The term 'go' is not recognized` | 代理 shell 不加载用户 PATH，注册表 PATH 也没有 Go；本机装在 `D:\tools\go\bin` | 门禁前 `$env:PATH = "D:\tools\go\bin;$env:PATH"`；`GOTOOLCHAIN=auto` 按 `go.mod` 选工具链（2.29.6 首次发现，2.30.1 写入流程） |
 | 开始升级时工作区里有上次升级写完却没提交的证据文档 | 上一轮在第 8 步提交前中断，`git status --untracked-files=no` 不为空 | 先按第 8 步把它补提交（`docs: record <上一版> upgrade evidence [skip ci]`）并推送，再建备份分支合并；不要 stash 后带进合并（2.30.1 首次发现） |
+| `deploy/docker-compose.local.yml` 出现内容冲突 | 上游在 `restart:`/`SERVER_MODE=` 之后插入部署参数（优雅停机），fork 在同一位置插入了 Watchtower 接线 | 按 5.2 第 14 条双方都留，上游行在前；合完 `docker compose -f deploy/docker-compose.local.yml config --quiet`，核对无重复键（2.30.5 首次发现） |
+| `git rev-parse MERGE_HEAD` 返回的不是上游提交哈希 | `git merge <annotated tag>` 把 tag 对象写进 `MERGE_HEAD`，git 在比较时自动 peel；`HEAD^2` 仍是提交 | 脚本里要提交哈希用 `MERGE_HEAD^{commit}`；`git diff --cached MERGE_HEAD` 本身不受影响（2.30.5 首次发现） |
+| PowerShell 里 `Sort-Object { [version](...) }` 给 tag 排序报 `Cannot convert value "2.8.8-rc.1"` | 上游历史上有预发布 tag，不是三段数字 | 看 `fetch` 新增的 tag 列表和 `ls-remote upstream "refs/tags/$NEW_TAG^{}"` 的解引用结果，不要依赖版本排序（2.30.5 首次发现） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -894,3 +898,39 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > **新坑。** 上游 SSE 夹具以空行结尾，`sync-model-guard.ps1 -VerifyOnly` 的 `git diff --cached --check` 误报并
 > 中止；脚本自本提交起在合并进行中只检查与上游有差异的索引项。上次 2.29.6 的证据文档在工作区里未提交，
 > 本次先补提交再合并。
+
+## 30. 2.30.5 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.30.1
+NEW_VERSION=2.30.5
+NEW_TAG=v2.30.5
+NEW_COMMIT=55652fa456091adf152eee9406fd499642e90655
+MERGE_COMMIT=16593aec0
+BACKUP_BRANCH=backup/model-guard-2.30.1-20261221-090042
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.30.5
+IMAGE_DIGEST=sha256:c47e540e2c708ae073e4b299684fac0f3b45b67d2656f76d9b2a77daf87eb7a9
+EVIDENCE=docs/upgrades/2.30.5.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=432_personal_transfer_review、433_announcement_show_in_header、434_global_price_catalog、435_personal_transfer_estimates（均为增量）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨过上游 `v2.30.1..v2.30.5`（中间三个 tag `v2.30.2`、`v2.30.3`、`v2.30.4`，76 个提交、274 个文件）。
+> 冲突只有 2 个：`README.md` 取 fork 侧；`deploy/docker-compose.local.yml` 双方都留（上游优雅停机 + fork Watchtower）。
+> 上游本次没有改动 `.github/`，4 个 workflow 自动保持。接线文件全部自动合并，Model Guard 的 13 行路由分类完整。
+> 依赖清单无变化；前端全量 `vitest run` 722 个文件 / 7605 通过。
+>
+> **本版迁移都是增量。** 432 给个人转入租约加三个可空列、新建转入复核表；433 给公告加 `show_in_header`（默认 FALSE）；
+> 434 新建全局价卡两张表并写一行种子；435 给个人转入租约加 `estimated_amount`。没有 `DROP`/`TRUNCATE`/`DELETE`/`UPDATE`，
+> 不需要升级前导出。多机 LB 的 follower 回退到 2.30.1 时注意 `DATABASE_MIGRATION_MODE=validate` 会拒绝启动。
+>
+> **不用开启就会生效的行为变化。** 后台「重启」改为优雅停机；compose 新增 `stop_grace_period`（默认 270s）并透传
+> 优雅停机变量；内嵌前端的 `/v3/` 绕过收窄到 `/v3/contents/generations/tasks`；Anthropic API-key 透传账号预扣被拒时换号；
+> 用量 API 日期参数新增 `start < end` 校验；有在途请求的个人账户也能转入团队钱包。全局价卡接管需要管理员在
+> 「模型价卡」页保存配置后才生效，接管后没有回退开关。详见证据文档。
+>
+> **新坑。** `deploy/docker-compose.local.yml` 首次出现内容冲突（见 5.2 第 14 条）；`git rev-parse MERGE_HEAD` 在合并
+> annotated tag 时返回 tag 对象而不是提交，脚本里用 `MERGE_HEAD^{commit}`。

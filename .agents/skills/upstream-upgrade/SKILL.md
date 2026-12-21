@@ -122,14 +122,16 @@ git diff --name-only --diff-filter=U
 | 接线文件内容冲突（`admin.go`、`router.go`、`AppSidebar.vue`、`account_repo.go` 等） | 先留上游新逻辑，再把 Model Guard 那一项放回去；双方各加一项时两项都留 |
 | `backend/internal/server/routes/testdata/admin-route-policy.tsv` | 保留双方，13 行 `codex-eval` 分类必须在；上游新增的行照收 |
 | `.gitignore` | 保留双方：fork 的本地忽略规则 + `docs/` 例外，加上游新增的行 |
+| `deploy/docker-compose.local.yml`、`deploy/.env.example` | 双方都留，不选边：上游加的是部署参数（2.30.5：`stop_grace_period`、`SERVER_GRACEFUL_SHUTDOWN_TIMEOUT`/`SERVER_SHUTDOWN_DRAIN_DELAY` 透传），fork 加的是 Watchtower 镜像更新接线（镜像源、`pull_policy`、label、`SUB2API_DEPLOYMENT`、`WATCHTOWER_HTTP_API_*`、整个 `watchtower` 服务）。两边都紧挨 `restart:`/`SERVER_MODE=` 插入才会冲突；上游行在前、fork 行紧随，合完跑 `docker compose -f deploy/docker-compose.local.yml config --quiet`（占位密码）并核对无重复键（2.30.5 首次出现） |
 | `README.md` | 取 fork 侧（`git checkout --ours -- README.md`）。fork 首页已整体重写、与上游 README 解耦，历次合并都不改动它 |
 | `README_CN.md`、`README_EN.md` | 取 fork 侧（2.29.1 首次出现）。`README_CN.md` 是指向 `README.md` 的跳转页，锚点要对应 fork 首页的章节名：fork 是「快速部署」，上游改成了「快速开始」 |
 | `CONTRIBUTING.md`、`DEV_GUIDE.md` | 保 fork 措辞（指向 fork 的 `ci.yml`、`security-scan.yml`），接受上游改动的版本号。上游升 Go 版本时冲突（2.29.1 首次出现） |
 | `update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`（更新状态组） | 以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边；合完跑 `VersionBadge.docker.spec.ts`。规则见 `docs/UPGRADING.md` 5.2 第 12 条 |
 
-上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个，2.30.1 只有 6 个）。
+上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个，2.30.1 只有 6 个，
+2.30.5 只有 2 个且都不在 `.github/` 下）。
 上游本次没改的 workflow / 归档文件会在合并里自动保持删除，既不出现在冲突里，也不需要 `git rm`；
-只有 modify/delete 冲突和上游新增的才要处理（2.30.1：6 个冲突、0 个新增）。
+只有 modify/delete 冲突和上游新增的才要处理（2.30.1：6 个冲突、0 个新增；2.30.5：上游没动 `.github/`，2 个冲突都在部署文件）。
 以最终结果为准：`ls .github/workflows` 必须恰好是上面 4 个文件，且没有 `.github/workflow-archive/`。
 `.github/scripts/*`、`.github/ci/*` 是普通脚本，按先例保留。
 
@@ -177,6 +179,10 @@ done
 ```
 
 第一条有输出，或第二条列出了没有手工处理过的文件，说明合并结果不对，回头检查再提交。
+
+`git merge <annotated tag>` 把 tag 对象写进 `MERGE_HEAD`（`git rev-parse MERGE_HEAD` 返回 tag 哈希，不是提交），
+`git diff --cached MERGE_HEAD` 会自动 peel、不受影响，merge 提交的 `^2` 也是提交；脚本里要提交哈希用
+`MERGE_HEAD^{commit}`（2.30.5 复核者指出）。
 
 ## 5. 门禁
 
