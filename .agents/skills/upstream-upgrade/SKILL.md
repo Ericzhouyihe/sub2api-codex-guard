@@ -56,6 +56,9 @@ git log --first-parent --format='%h %s' -8 origin/feat/model-guard | grep 'merge
 git rev-parse "<上一个 merge 提交>^2"                                  # OLD_UPSTREAM_COMMIT
 ```
 
+PowerShell 里不要用 `Sort-Object { [version](...) }` 给 tag 排序（`v2.8.8-rc.1` 这类预发布 tag 会让 `[version]` 转换报错）：
+直接看 `git fetch upstream --tags` 新增的 tag，或先 `Select-String 'refs/tags/v\d+\.\d+\.\d+$'` 过滤掉预发布再排。
+
 本地 tag 可能与上游同名不同对象，所以 `NEW_COMMIT` 以 `ls-remote upstream` 为准。
 
 ## 1. 摸清增量
@@ -123,10 +126,11 @@ git diff --name-only --diff-filter=U
 | `backend/internal/server/routes/testdata/admin-route-policy.tsv` | 保留双方，13 行 `codex-eval` 分类必须在；上游新增的行照收 |
 | `.gitignore` | 保留双方：fork 的本地忽略规则 + `docs/` 例外，加上游新增的行 |
 | `deploy/docker-compose.local.yml`、`deploy/.env.example` | 双方都留，不选边：上游加的是部署参数（2.30.5：`stop_grace_period`、`SERVER_GRACEFUL_SHUTDOWN_TIMEOUT`/`SERVER_SHUTDOWN_DRAIN_DELAY` 透传），fork 加的是 Watchtower 镜像更新接线（镜像源、`pull_policy`、label、`SUB2API_DEPLOYMENT`、`WATCHTOWER_HTTP_API_*`、整个 `watchtower` 服务）。两边都紧挨 `restart:`/`SERVER_MODE=` 插入才会冲突；上游行在前、fork 行紧随，合完跑 `docker compose -f deploy/docker-compose.local.yml config --quiet`（占位密码）并核对无重复键（2.30.5 首次出现） |
-| `README.md` | 取 fork 侧（`git checkout --ours -- README.md`）。fork 首页已整体重写、与上游 README 解耦，历次合并都不改动它 |
+| `README.md` | 取 fork 侧。有冲突时 `git checkout --ours -- README.md`；上游改动被自动合并带入（不冲突）时 `--ours` 无效，要用 `git checkout HEAD -- README.md` 恢复索引和工作区，合完 `git diff --cached HEAD -- README.md` 应为空（2.31.0 首次出现）。fork 首页已整体重写、与上游 README 解耦，历次合并都不改动它 |
 | `README_CN.md`、`README_EN.md` | 取 fork 侧（2.29.1 首次出现）。`README_CN.md` 是指向 `README.md` 的跳转页，锚点要对应 fork 首页的章节名：fork 是「快速部署」，上游改成了「快速开始」 |
 | `CONTRIBUTING.md`、`DEV_GUIDE.md` | 保 fork 措辞（指向 fork 的 `ci.yml`、`security-scan.yml`），接受上游改动的版本号。上游升 Go 版本时冲突（2.29.1 首次出现） |
 | `update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`（更新状态组） | 以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边；合完跑 `VersionBadge.docker.spec.ts`。规则见 `docs/UPGRADING.md` 5.2 第 12 条 |
+| `backend/cmd/server/main.go` | fork 的增量只有 `codexeval` import 和 `codexeval.StopInspection()`（紧跟 `BeginDrain()`）。上游重写启动/关停流程时会整块冲突：`git checkout --theirs -- backend/cmd/server/main.go` 取上游整文件，再把这 2 行加回 `app.ServerLifecycle.BeginDrain()` 之后；合完 `git diff --cached 'MERGE_HEAD^{commit}' -- backend/cmd/server/main.go` 必须恰好 +2/-0（2.31.0 首次出现，上游引入 blue-green supervisor，`app.Lifecycle` 改名 `app.ServerLifecycle`） |
 
 上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个，2.30.1 只有 6 个，
 2.30.5 只有 2 个且都不在 `.github/` 下）。
@@ -171,14 +175,14 @@ git grep -n -E '^go |go1\.[0-9]+\.[0-9]+|golang:1\.[0-9]+' -- backend/go.mod .gi
 # 被 fork 丢弃的上游文件应当只有 .github/ 下的 workflow（输出应为空）
 git diff --cached --name-status MERGE_HEAD | awk -F'\t' '$1=="D"{print $2}' | grep -v '^\.github/'
 
-# 自动合并的文件：fork 相对上游的增量在合并前后应当一致（只会列出手工解决过的文件）
+# 自动合并的文件：fork 相对上游的增量在合并前后应当一致（手工处理正确时冲突文件也不该出现，只有刻意取 fork 侧的 README.md 会列出）
 for f in $(git diff --cached --name-status MERGE_HEAD | awk -F'\t' '$1=="M"{print $2}'); do
   b=$(git diff --numstat "$OLD" HEAD -- "$f" | awk '{print "+"$1"/-"$2}'); a=$(git diff --cached --numstat MERGE_HEAD -- "$f" | awk '{print "+"$1"/-"$2}')
   [ "$b" != "$a" ] && echo "DELTA CHANGED  $f  before=$b after=$a"
 done
 ```
 
-第一条有输出，或第二条列出了没有手工处理过的文件，说明合并结果不对，回头检查再提交。
+第一条有输出，或第二条列出了没有手工处理过的文件（或手工处理的文件增量明显变了），说明合并结果不对，回头检查再提交。
 
 `git merge <annotated tag>` 把 tag 对象写进 `MERGE_HEAD`（`git rev-parse MERGE_HEAD` 返回 tag 哈希，不是提交），
 `git diff --cached MERGE_HEAD` 会自动 peel、不受影响，merge 提交的 `^2` 也是提交；脚本里要提交哈希用

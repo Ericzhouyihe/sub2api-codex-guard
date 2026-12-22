@@ -152,6 +152,7 @@ git diff --name-only --diff-filter=U       # 必须为空
 12. 更新状态组（`backend/internal/service/update_service.go`、`frontend/src/components/common/VersionBadge.vue`、`frontend/src/api/admin/system.ts`）冲突时以上游的新结构为底，再把 fork 的 Docker 镜像更新流程挂回去，不要选边（2.29.1 首次发现）。上游 2.28.5 把安装状态重构成了 Pinia store（`frontend/src/stores/systemUpdate.ts`）：后端三个入口先过 `beginOperation`（待重启返回 `SYSTEM_RESTART_REQUIRED`，进行中返回 `SYSTEM_OPERATION_BUSY`），fork 的 Docker 分支紧随其后，二进制分支照旧 `defer finishOperation()`；前端「立即更新镜像」改走 `updateStore.run('update')`，fork 的「镜像更新已触发」面板和 `/health` 轮询保留为组件本地状态，面板排在只读状态面板之后、「结果未知」告警之前——等待容器重建期间显示等待提示，3 分钟没动静才交给上游的保守告警。上游的 `VersionBadge.lifecycle.spec.ts` 必须原样通过；fork 这条流程由 `VersionBadge.docker.spec.ts` 把守，两者都在 `vitest run` 里。
 13. 上游升 Go 小版本时（2.29.1：1.27.4 → 1.27.5），`backend/go.mod`、三个 Dockerfile 的 `golang:` 镜像和 `security-scan.yml` 的版本断言会随合并进入，合并后用 5.3 的工具链核对命令确认一致；同一提交里把 fork 文档中写明 Go 版本的地方一起改掉。`CONTRIBUTING.md`、`DEV_GUIDE.md` 因此冲突时保 fork 措辞、接受新版本号。
 14. `deploy/docker-compose.local.yml`、`deploy/.env.example` 内容冲突时**双方都留**，不要选边：上游加的是部署参数（2.30.5：`stop_grace_period`、`SERVER_GRACEFUL_SHUTDOWN_TIMEOUT`/`SERVER_SHUTDOWN_DRAIN_DELAY` 透传），fork 加的是 Watchtower 镜像更新接线（镜像源、`pull_policy`、label、`SUB2API_DEPLOYMENT`、`WATCHTOWER_HTTP_API_*`、整个 `watchtower` 服务）。两边都紧挨 `restart:`/`SERVER_MODE=` 插入才会冲突；把上游新增行放在前面、fork 行紧随其后，合完跑 `docker compose -f deploy/docker-compose.local.yml config --quiet`（占位密码），并核对没有重复键（2.30.5 首次发现）。
+15. `backend/cmd/server/main.go` 冲突时（2.31.0 首次出现：上游引入 blue-green supervisor、把启动/关停整体重写，`app.Lifecycle` 改名 `app.ServerLifecycle`）：fork 在该文件的增量只有 `codexeval` 的 import 和 `BeginDrain()` 之后的 `codexeval.StopInspection()` 两行。`git checkout --theirs -- backend/cmd/server/main.go` 取上游整文件，再把这 2 行加回 `app.ServerLifecycle.BeginDrain()` 之后；合完 `git diff --cached 'MERGE_HEAD^{commit}' -- backend/cmd/server/main.go` 必须恰好 +2/-0。supervisor 模式在 Unix（含容器）默认开启、`SUB2API_NO_SUPERVISOR=1` 可关；inspection 只在 worker 进程里由 `registerRoutes` 启动，supervisor 进程不会到达那里，`StopInspection` 留在 worker 的 drain 路径即可。另：`README.md` 被自动合并带入上游增量（不冲突）时 `git checkout --ours` 无效，要用 `git checkout HEAD -- README.md`。
 
 ### 5.3 合并后检查
 
@@ -373,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.30.5 执行证据见 [docs/upgrades/2.30.5.md](upgrades/2.30.5.md)；历史证据见 [docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.31.0 执行证据见 [docs/upgrades/2.31.0.md](upgrades/2.31.0.md)；历史证据见 [docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -934,3 +935,44 @@ GO_TOOLCHAIN=1.27.5（未变化）
 >
 > **新坑。** `deploy/docker-compose.local.yml` 首次出现内容冲突（见 5.2 第 14 条）；`git rev-parse MERGE_HEAD` 在合并
 > annotated tag 时返回 tag 对象而不是提交，脚本里用 `MERGE_HEAD^{commit}`。
+
+## 31. 2.31.0 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.30.5
+NEW_VERSION=2.31.0
+NEW_TAG=v2.31.0
+NEW_COMMIT=d968c617337fc9f7a076c2082b286e22df475cb6
+MERGE_COMMIT=21e54314b
+BACKUP_BRANCH=backup/model-guard-2.30.5-20261222-152000
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.31.0
+IMAGE_DIGEST=sha256:56d8e0b982117b9a9e2044902aad3678e8b2605aae3c88fa8ce37f1c031bd805
+EVIDENCE=docs/upgrades/2.31.0.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=436_channel_recharges、436_pelican_self_tests、437_pelican_personal_banks、437_user_recharge_provenance、438_user_recharge_indexes_notx、439_upstream_pools、440_group_image_price_8k（均为增量）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次只跨上游 `v2.31.0` 一个版本（122 个提交、638 个文件）。冲突 4 个：`main.go` 首次冲突，取上游整文件后把 fork 的
+> `codexeval.StopInspection()` 2 行加回 `BeginDrain()` 之后（见 5.2 第 15 条）；`update_service.go`、`update_service_test.go`、
+> `VersionBadge.vue` 都是「双方各加一项」，两项都留。`README.md` 被自动合并带入上游 27 行（不冲突），用
+> `git checkout HEAD -- README.md` 恢复。上游没有改动 workflow 集合，4 个 workflow 自动保持。接线文件全部自动合并，
+> Model Guard 的 13 行路由分类完整。依赖清单与 Go 工具链无变化；前端全量 `vitest run` 738 个文件 / 7728 通过；
+> `vite build` 预检通过。
+>
+> **本版迁移都是增量。** 436_channel 新建渠道成本表；436_pelican 给展示项加两列并回填空值、新建自测表；437_pelican 加
+> `personal` 列、新建个人题库；437_user 给卡网订单加两列；438 并发建四个索引；439 新建号池表并在 accounts 建索引；
+> 440 给分组加 `image_price_8k`。没有 `DROP`/`TRUNCATE`/`DELETE`，唯一的 `UPDATE` 只回填本文件刚加的两列，不需要升级前导出。
+> 多机 LB 的 follower 回退到 2.30.5 时注意 `DATABASE_MIGRATION_MODE=validate` 会拒绝启动。
+>
+> **不用开启就会生效的行为变化。** 容器内进程模型变了：Unix/Docker 默认进入 blue-green supervisor 模式，主进程是
+> supervisor、真正服务的是子 worker（`SUB2API_NO_SUPERVISOR=1` 可关）；后台「重启」在 supervisor 模式下是蓝绿 worker
+> 切换而不是进程退出；SIGTERM 先排空再关监听（默认 drain 0 / timeout 5）；号池守卫不再把成功流误判为失败；OpenAI API Key
+> 账号看视频读图要账号级显式开启；TypeSafe 分组的非 System One 端点 404、无定价模型 400。Responses 图片预算默认关闭。
+> 详见证据文档。
+>
+> **新坑。** `main.go` 首次冲突（上游重写启动/关停，fork 的 `StopInspection` 正好在被重写的块里）；`git checkout --ours`
+> 对非冲突路径无效。独立复核留了两条既有问题的后续项：`StopInspection` 同步阻塞在 `drain.Begin()` 之前无超时；
+> `PerformUpdate` 的 Docker 分支触发失败后不清 `inProgress`。
