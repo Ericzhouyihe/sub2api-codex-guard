@@ -374,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.31.0 执行证据见 [docs/upgrades/2.31.0.md](upgrades/2.31.0.md)；历史证据见 [docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.32.1 执行证据见 [docs/upgrades/2.32.1.md](upgrades/2.32.1.md)；历史证据见 [docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -437,6 +437,8 @@ docker compose up -d sub2api
 | `deploy/docker-compose.local.yml` 出现内容冲突 | 上游在 `restart:`/`SERVER_MODE=` 之后插入部署参数（优雅停机），fork 在同一位置插入了 Watchtower 接线 | 按 5.2 第 14 条双方都留，上游行在前；合完 `docker compose -f deploy/docker-compose.local.yml config --quiet`，核对无重复键（2.30.5 首次发现） |
 | `git rev-parse MERGE_HEAD` 返回的不是上游提交哈希 | `git merge <annotated tag>` 把 tag 对象写进 `MERGE_HEAD`，git 在比较时自动 peel；`HEAD^2` 仍是提交 | 脚本里要提交哈希用 `MERGE_HEAD^{commit}`；`git diff --cached MERGE_HEAD` 本身不受影响（2.30.5 首次发现） |
 | PowerShell 里 `Sort-Object { [version](...) }` 给 tag 排序报 `Cannot convert value "2.8.8-rc.1"` | 上游历史上有预发布 tag，不是三段数字 | 看 `fetch` 新增的 tag 列表和 `ls-remote upstream "refs/tags/$NEW_TAG^{}"` 的解引用结果，不要依赖版本排序（2.30.5 首次发现） |
+| 发布说明只列出部分迁移（2.32.0 只提 1 条、2.32.1 只提 2 条，实际 9 条） | 上游发布说明由人工撰写，漏掉了同批合并进来的其它分支的迁移 | 迁移清单一律以 `git diff --name-status $OLD $NEW -- backend/migrations` 为准，逐条通读，不照发布说明抄（2.32.1 首次发现） |
+| `verify-release.mjs` 每分钟报 `transient: network error … fetch failed`，`git push`/`curl` 却正常 | 代理 shell 设置了 `HTTPS_PROXY`，git 和 curl 走代理，Node 的 `fetch`（undici）默认不读代理环境变量，直连 `api.github.com` 超时 | Node 24 下加 `NODE_USE_ENV_PROXY=1` 再跑脚本。另外代理出口 IP 是共享的，匿名 60 次/小时可能已被用尽，脚本识别 403 后会自动让行（2.32.1 首次发现） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -976,3 +978,45 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > **新坑。** `main.go` 首次冲突（上游重写启动/关停，fork 的 `StopInspection` 正好在被重写的块里）；`git checkout --ours`
 > 对非冲突路径无效。独立复核留了两条既有问题的后续项：`StopInspection` 同步阻塞在 `drain.Begin()` 之前无超时；
 > `PerformUpdate` 的 Docker 分支触发失败后不清 `inProgress`。
+
+## 32. 2.32.1 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.31.0
+NEW_VERSION=2.32.1
+NEW_TAG=v2.32.1
+NEW_COMMIT=eff6ae3491a16ae238d6d700174d52a517e15239
+MERGE_COMMIT=f5cf4aa90
+BACKUP_BRANCH=backup/model-guard-2.31.0-20261223-092231
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.32.1
+IMAGE_DIGEST=sha256:73e5668b98c3165d541992c4d5c81b108d4818a30f05f35d154f1a35900abc3e
+EVIDENCE=docs/upgrades/2.32.1.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=439_oauth_app_browser_token、441_account_stream_only、441_oauth_channel_key、441_substation_center、441_support_ticket_attachments、442_oauth_app_stats、442_support_ticket_ai_reviews、442_user_support_ticket_banned、443_support_ticket_punishment（均为增量）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨上游 `v2.32.0`、`v2.32.1` 两个版本（56 个提交、214 个文件）。**零冲突**：预演 `merge-tree` exit 0，
+> 实合并 45 新增 / 169 修改 / 0 未解决，2.31.0 冲突过的 5 个文件这次上游都没碰；双方都改过的 8 个交集文件 hunk
+> 互不重叠。上游没有改动 workflow 集合，4 个 workflow 自动保持。接线文件全部自动合并，Model Guard 的 13 行路由分类
+> 完整，`main.go` 仍恰好 +2/−0。依赖清单与 Go 工具链无变化；前端全量 `vitest run` 742 个文件 / 7776 通过；
+> `vite build` 预检通过。
+>
+> **本版迁移都是增量，但发布说明漏报了 7 条**——清单以 `git diff --name-status OLD NEW -- backend/migrations` 为准。
+> 439 给 OAuth 会话加 `browser_hash`；441_account 给账号加 `stream_only`；441_oauth_channel 装渠道 Key 的 3 个触发器并把
+> `oauth_retire_key()` 放宽到 `sk-app.` 前缀（严格超集，对存量无追溯）；441_substation 给分站加列、`DO NOTHING` 种两个
+> 设置键；441_attachments、442_ai_reviews、443_punishment 新建表；442_oauth_stats 建索引；442_user_banned 给用户加列。
+> 没有 `DROP`/`TRUNCATE`/`DELETE`，不需要升级前导出。多机 LB 的 follower 回退到 2.31.0 时注意
+> `DATABASE_MIGRATION_MODE=validate` 会拒绝启动。
+>
+> **不用开启就会生效的行为变化。** 工单建单门槛默认 7 天 / 累计充值 500（存量配置缺字段就按默认生效，注册不满 7 天或
+> 充值不足 500 的用户建单 403，管理员改成 0 即关闭）；工单连发 5 条 / 内容 10000 字 / 24h 内 3 次违规临时禁提 24h；
+> 工单附件落 `/app/data/support-ticket-attachments`（生产 compose 要确认挂了 `/app/data` 卷）；网关准入阶段对所有 POST
+> 都读一遍请求体判流模式；OAuth 申请 `channel:read` 发 `sk-app.` 真实 Key。账号级 stream_only、反蒸馏、OpenAI
+> follow_inbound、Azure 头、Anthropic Beta 名单、AI 预审、分站中心开通费全部默认关闭/为 0。详见证据文档。
+>
+> **新坑。** `verify-release.mjs` 一直 `fetch failed`：shell 里有 `HTTPS_PROXY`，git/curl 走代理，但 Node 的 `fetch`
+> 不读代理环境变量，直连 GitHub 超时；要加 `NODE_USE_ENV_PROXY=1`（Node 24）。代理出口 IP 共享，匿名限额可能已被
+> 别人用尽，脚本会自动让行。

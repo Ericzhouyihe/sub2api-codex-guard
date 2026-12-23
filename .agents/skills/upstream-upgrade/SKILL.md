@@ -87,7 +87,8 @@ curl -fsS -m 30 https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<ta
 
 ## 2. 审查迁移（决定能不能直接推送）
 
-新增的每条 SQL 都要完整读一遍，再对照发布说明的「升级提示」。关键字扫描只能当线索：
+新增的每条 SQL 都要完整读一遍，再对照发布说明的「升级提示」。发布说明会漏报（2.32.0/2.32.1 两版合计只提了 9 条中的
+3 条），迁移清单一律以 `git diff --name-status $OLD $NEW -- backend/migrations` 为准。关键字扫描只能当线索：
 
 - `DROP TABLE` / `TRUNCATE` / `DELETE FROM` / `DROP COLUMN`，以及用 `UPDATE` 改写既有业务表
   （例如 `extra = extra - '键'`）→ **清除数据**，关键字扫描不一定能发现 `UPDATE` 这一类。
@@ -133,7 +134,8 @@ git diff --name-only --diff-filter=U
 | `backend/cmd/server/main.go` | fork 的增量只有 `codexeval` import 和 `codexeval.StopInspection()`（紧跟 `BeginDrain()`）。上游重写启动/关停流程时会整块冲突：`git checkout --theirs -- backend/cmd/server/main.go` 取上游整文件，再把这 2 行加回 `app.ServerLifecycle.BeginDrain()` 之后；合完 `git diff --cached 'MERGE_HEAD^{commit}' -- backend/cmd/server/main.go` 必须恰好 +2/-0（2.31.0 首次出现，上游引入 blue-green supervisor，`app.Lifecycle` 改名 `app.ServerLifecycle`） |
 
 上游自己也会批量删除或新增 workflow，所以冲突数量每次差别很大（2.27.5 有 19 个，2.28.4 只有 4 个，2.30.1 只有 6 个，
-2.30.5 只有 2 个且都不在 `.github/` 下）。
+2.30.5 只有 2 个且都不在 `.github/` 下，2.32.1 一个都没有：预演 exit 0、实合并 45 新增 / 169 修改 / 0 冲突）。
+零冲突时不需要走下面的冲突表，但备份分支、第 4 步「双方改动都没丢」核对和第 5 步门禁照做。
 上游本次没改的 workflow / 归档文件会在合并里自动保持删除，既不出现在冲突里，也不需要 `git rm`；
 只有 modify/delete 冲突和上游新增的才要处理（2.30.1：6 个冲突、0 个新增；2.30.5：上游没动 `.github/`，2 个冲突都在部署文件）。
 以最终结果为准：`ls .github/workflows` 必须恰好是上面 4 个文件，且没有 `.github/workflow-archive/`。
@@ -265,6 +267,8 @@ node .agents/skills/upstream-upgrade/tools/verify-release.mjs <X.Y.Z> <merge-sha
 
 不要自己写循环反复查询：推送后约半分钟 GitHub 才创建 workflow run，立刻查会得到空列表；
 未认证的 GitHub REST 限额是 60 次/小时，脚本的等待模式已经按每分钟一次、限额不足时自动让行来设计。
+本机 shell 设了 `HTTPS_PROXY` 时，git/curl 走代理，但 Node 的 `fetch` 不读代理环境变量，脚本会一直报 `fetch failed`；
+Node 24 下要加 `NODE_USE_ENV_PROXY=1` 再跑（2.32.1）。代理出口 IP 是共享的，匿名限额可能已被别人用尽，脚本识别 403 后自动让行。
 
 脚本放在 `tools/` 而不是惯例的 `scripts/`：仓库 `.gitignore` 有一条裸 `scripts` 规则，会忽略任意层级的
 `scripts/` 目录，放在那里的文件 `git add` 会直接报错。给本 skill 增加脚本时沿用 `tools/`。
