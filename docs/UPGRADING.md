@@ -374,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.32.1 执行证据见 [docs/upgrades/2.32.1.md](upgrades/2.32.1.md)；历史证据见 [docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.32.2 执行证据见 [docs/upgrades/2.32.2.md](upgrades/2.32.2.md)；历史证据见 [docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -1020,3 +1020,36 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > **新坑。** `verify-release.mjs` 一直 `fetch failed`：shell 里有 `HTTPS_PROXY`，git/curl 走代理，但 Node 的 `fetch`
 > 不读代理环境变量，直连 GitHub 超时；要加 `NODE_USE_ENV_PROXY=1`（Node 24）。代理出口 IP 共享，匿名限额可能已被
 > 别人用尽，脚本会自动让行。
+
+## 33. 2.32.2 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.32.1
+NEW_VERSION=2.32.2
+NEW_TAG=v2.32.2
+NEW_COMMIT=c831409538c22ffc5932731fb11524f00b433ad5
+MERGE_COMMIT=0f6f9dd2a
+BACKUP_BRANCH=backup/model-guard-2.32.1-20261224-091723
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.32.2
+IMAGE_DIGEST=sha256:1b53edcecdb2aa90b437d82a95a1f2ccf1b52b0a014d7b0ef758ecbe5cb1eed4
+EVIDENCE=docs/upgrades/2.32.2.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=none（迁移目录零差异，数据库结构不变）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次只跨上游 `v2.32.2` 一个版本（14 个提交、91 个文件，18 新增 / 73 修改）。**零冲突**：预演 `merge-tree` exit 0，
+> 实合并 18 新增 / 73 修改 / 0 未解决。上游只碰了 `admin.go`（+2 严格巡检路由）和 `admin-route-policy.tsv`（+2 分类行）
+> 两个接线文件，都自动合并，13 行 `codex-eval` 保留；`main.go` 仍恰好 +2/−0。workflow 集合与 Go 工具链无变化。
+> 前端 lock 因 `parse5` override（GHSA-wp8c-jm64-5g84）变化，重装依赖后 `vue-tsc`、`vitest run`（742 文件 / 7785 通过）全绿。
+>
+> **本版没有迁移，数据库结构不变，不需要升级前导出。**
+>
+> **不用开启就会生效的行为变化。** 6 条发码路由的审计日志无条件脱敏（不再记录请求体、查询参数、操作者邮箱与凭据，
+> `ClientIP` 取可信代理链）；绑定/通知/TOTP 发码成功响应新增 `countdown`；Grok `/v1/stt` 不再拒绝重复 `keyterm`/`redact`；
+> 发码路径改为 Redis 事务内「确认冷却 + 占用 + 存码」，写入失败不发信、重复任务不写码（防护关闭时限流数值不变）。
+> 严格降智巡检（`smart_ops_strict_quality_patrol`）和邮件验证码滥用防护（`email_code_protection`）**都默认关闭**。
+>
+> **回退注意。** 若开启过严格巡检，回退到 2.32.1 前先关掉它（旧镜像不认识「连续不合格确认」规则）。详见证据文档。
