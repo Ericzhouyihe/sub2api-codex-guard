@@ -374,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.32.2 执行证据见 [docs/upgrades/2.32.2.md](upgrades/2.32.2.md)；历史证据见 [docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.32.3 执行证据见 [docs/upgrades/2.32.3.md](upgrades/2.32.3.md)；历史证据见 [docs/upgrades/2.32.2.md](upgrades/2.32.2.md)、[docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -439,6 +439,9 @@ docker compose up -d sub2api
 | PowerShell 里 `Sort-Object { [version](...) }` 给 tag 排序报 `Cannot convert value "2.8.8-rc.1"` | 上游历史上有预发布 tag，不是三段数字 | 看 `fetch` 新增的 tag 列表和 `ls-remote upstream "refs/tags/$NEW_TAG^{}"` 的解引用结果，不要依赖版本排序（2.30.5 首次发现） |
 | 发布说明只列出部分迁移（2.32.0 只提 1 条、2.32.1 只提 2 条，实际 9 条） | 上游发布说明由人工撰写，漏掉了同批合并进来的其它分支的迁移 | 迁移清单一律以 `git diff --name-status $OLD $NEW -- backend/migrations` 为准，逐条通读，不照发布说明抄（2.32.1 首次发现） |
 | `verify-release.mjs` 每分钟报 `transient: network error … fetch failed`，`git push`/`curl` 却正常 | 代理 shell 设置了 `HTTPS_PROXY`，git 和 curl 走代理，Node 的 `fetch`（undici）默认不读代理环境变量，直连 `api.github.com` 超时 | Node 24 下加 `NODE_USE_ENV_PROXY=1` 再跑脚本。另外代理出口 IP 是共享的，匿名 60 次/小时可能已被用尽，脚本识别 403 后会自动让行（2.32.1 首次发现） |
+| PowerShell 里 `git show "v2.32.3^{commit}":backend/migrations/x.sql` 报 `fatal: path '…' does not exist`，文件其实在树里 | PowerShell 把双引号后面的 `:path` 与引号内的 `^{commit}` 一起解析坏，git 收到的不是预期的 `<rev>:<path>` | 改用显式提交哈希 `git show <sha>:path`；`^{commit}` 只在 `git rev-parse`、`git merge-base` 这类单独传参的命令里用（2.32.3 首次发现） |
+| `git grep -n -e <pattern> --cached -- .` 报 `fatal: unable to resolve revision: --cached` | `git grep` 把 pattern 之后的首个参数当作 revision，`--cached` 放在 pattern 后面就不再是选项 | 选项一律放在 pattern 之前：`git grep --cached -n -e <pattern> -- .`（2.32.3 首次发现） |
+| `verify-release.mjs` 让行 30 分钟后仍报限额 0、接着 `fetch failed`，45 分钟窗口耗尽 exit 1 | 走代理时匿名 REST 限额按共享出口 IP 计，别人用尽就一直为 0；`NODE_USE_ENV_PROXY=1` 让 Node 也走这个代理 | 先确认 tag 与 digest（`git ls-remote` + GHCR 匿名 manifest，不占限额）；然后去掉 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`/`NODE_USE_ENV_PROXY` 直连重跑——本机直连 `api.github.com` 可达且限额独立（2.32.3：直连 6 秒 `RESULT PASS`） |
 
 ## 13. 历史执行值：2.21.5
 
@@ -1053,3 +1056,40 @@ GO_TOOLCHAIN=1.27.5（未变化）
 > 严格降智巡检（`smart_ops_strict_quality_patrol`）和邮件验证码滥用防护（`email_code_protection`）**都默认关闭**。
 >
 > **回退注意。** 若开启过严格巡检，回退到 2.32.1 前先关掉它（旧镜像不认识「连续不合格确认」规则）。详见证据文档。
+
+## 34. 2.32.3 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.32.2
+NEW_VERSION=2.32.3
+NEW_TAG=v2.32.3
+NEW_COMMIT=a2f36b52dff6d5e4438980a2de3eb75400e255e2
+MERGE_COMMIT=838e52edb
+BACKUP_BRANCH=backup/model-guard-2.32.2-20261225-112750
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.32.3
+IMAGE_DIGEST=sha256:d2ac38e50a41f817fa1782d154be8e8447090c3802dcad013394432442e41a17
+EVIDENCE=docs/upgrades/2.32.3.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=444_mature_providers_key_probe_auth_mode（纯增量：放宽 auth_mode 约束为超集）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次只跨上游 `v2.32.3` 一个版本（32 个提交、168 个文件，33 新增 / 135 修改）。**1 个冲突**：`README.md` 取 fork 侧，
+> 其余 134 个修改自动合并；上游只碰了 `admin.go`（+2 WebSocket 入站设置路由）和 `admin-route-policy.tsv`（+4 分类行）
+> 两个接线文件，13 行 `codex-eval` 保留；`main.go` 仍恰好 +2/−0。workflow 集合、依赖清单与 Go 工具链无变化。
+> `vue-tsc`、`vitest run`（742 文件 / 7817 通过）全绿。
+>
+> **本版 1 条迁移 444，只放宽 `mature_providers_auth_mode_check` 加入 `key_probe`（346 内联约束的严格超集），
+> 不需要升级前导出。**
+>
+> **不用开启就会生效的行为变化。** Responses WebSocket 入站新增门控、缺省 `auto`（分组内无可用上游 WS 账号时返回 426
+> `prefer_http`，按账号握手冷却，握手失败降级 HTTP 桥接）；Turnstile 是唯一验证码提供商时累计充值 > 100 的账号登录免
+> Turnstile（阈值设 0 关闭）；`/v1/responses` 模型类 404 改为换号 failover；管理端充值记录统一 CNY；测试连接时区跟随
+> 代理出口；视频预扣费的 `rate_limit_1d` 改为北京时间自然日；`reset_rate_limit_usage` 不再重置每日窗口（改用
+> `reset_daily_quota`）；供应商利润链路列表移除 `metrics.balance`。玩付宝、每日额度、key_probe 供应商、`c2c_dual`
+> 汇率都是管理员配置后才生效。
+>
+> **回退注意。** 444 只放宽约束，回退到 2.32.2 不需要 SQL；但回退前先把 `auth_mode=key_probe` 的供应商改回
+> `token`/`password` 或停用（旧镜像不认识该模式）。详见证据文档。

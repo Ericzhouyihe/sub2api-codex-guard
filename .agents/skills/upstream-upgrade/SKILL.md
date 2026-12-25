@@ -149,6 +149,10 @@ git diff --name-only --diff-filter=U
 在 Git Bash 里核对带前导斜杠的标记要用 `git grep -F`（或加 `MSYS_NO_PATHCONV=1`）：MSYS 会把
 `/codex-eval` 这样的参数改写成 Windows 路径，`grep` 得到 0 是误报。
 
+PowerShell 里读上游文件用显式哈希 `git show <sha>:path`：`git show "v2.32.3^{commit}":path` 会报 `path does not exist`
+（引号后的 `:path` 被一起解析坏）。`git grep` 的 `--cached` 要放在 pattern 之前，放在后面会报
+`unable to resolve revision: --cached`（2.32.3 首次发现）。
+
 ## 4. 合并后检查
 
 ```bash
@@ -274,6 +278,8 @@ node .agents/skills/upstream-upgrade/tools/verify-release.mjs <X.Y.Z> <merge-sha
 未认证的 GitHub REST 限额是 60 次/小时，脚本的等待模式已经按每分钟一次、限额不足时自动让行来设计。
 本机 shell 设了 `HTTPS_PROXY` 时，git/curl 走代理，但 Node 的 `fetch` 不读代理环境变量，脚本会一直报 `fetch failed`；
 Node 24 下要加 `NODE_USE_ENV_PROXY=1` 再跑（2.32.1）。代理出口 IP 是共享的，匿名限额可能已被别人用尽，脚本识别 403 后自动让行。
+代理出口限额长期为 0 时不要干等：本机直连 `api.github.com` 可达且匿名限额独立，去掉 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`
+和 `NODE_USE_ENV_PROXY` 后重跑脚本即可（2.32.3：走代理 44 分钟 exit 1，直连 6 秒 `RESULT PASS`）。
 
 脚本放在 `tools/` 而不是惯例的 `scripts/`：仓库 `.gitignore` 有一条裸 `scripts` 规则，会忽略任意层级的
 `scripts/` 目录，放在那里的文件 `git add` 会直接报错。给本 skill 增加脚本时沿用 `tools/`。
