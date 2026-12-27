@@ -99,11 +99,18 @@ curl -fsS -m 30 https://api.github.com/repos/ranxi2001/sub2api/releases/tags/<ta
   就不会触发校验和不匹配。
 - 既有表上新增触发器（只盯着新列）、`SET LOCAL lock_timeout` → 也是增量。运行器把每个迁移文件放在一个
   事务里执行（`migrations_runner.go`），拿不到锁会整条回滚并让启动失败，重启后重试，不会留下半截结构。
+- 清除数据的范围取决于某个默认关闭的功能是否启用（2.32.6：455 `DELETE FROM subsite_groups` 删分站↔专属分组的
+  绑定，`subsites_enabled` 默认 `false`）→ 仍算清除数据，按下面的规则停在推送前；汇报时写明「功能未启用时 0 行」
+  和导出 SQL，不要替用户默认功能没开。
+- `UPDATE` 只回填本次新增的列、`WHERE` 也只依赖本次新增列（458 的 `supplier_rate_override`）→ 升级时 0 行，属增量。
+  向 `settings` 补种默认键（`ON CONFLICT DO NOTHING`）也属增量，但像 `supplier_invite_token` 这种首启自动生成、
+  让某功能默认可用的键要在证据文档里单列。
 
 结论是「全部增量」才能走完第 6 步直接推送：推送会让 CI 发布 `:latest`，而生产的 Watchtower
 在未启用桥接时会自动拉取更新，等于直接上生产。只要有一条清除数据的迁移，就停在推送之前，
 把涉及的表和导出建议告诉用户，由用户决定。发布说明里的回滚注意事项（例如「有待付款订单时
 不要回退」）也要记下来，写进证据文档。
+停在推送前时门禁照跑、合并先本地提交但不推送（比留着进行中的 merge 稳妥），用户确认后从第 6 步的 `git push` 继续。
 
 区间内**一条迁移都没有**时（2.32.2 首次出现，`git diff --name-status` 为空），迁移一节直接记「无迁移、结构不变」，
 但仍要读 diff 找不走迁移的行为变化：用 Go 代码新增的设置键及其默认值（是否默认开启）、审计中间件的脱敏、
@@ -234,17 +241,23 @@ cd backend && go test -p 1 -tags unit ./internal/service -run 'TestUpdateService
   可执行文件需要 Unix 的 rename 语义），CI 的 Linux 上会执行。fork 的 Docker 镜像更新流程和上游的安装状态机
   都在这 27 个用例里，更新状态组有冲突时必跑。
 - 可选预检：Dockerfile 的 `pnpm run build` 最后一步是 `vite build`，本地门禁不覆盖。想提前确认就在
-  `frontend/` 跑 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-<X.Y.Z>`
-  （约半分钟；一定要带 `--outDir`，否则会清空 `backend/internal/web/dist` 里已有的构建）。
-- `pnpm-lock.yaml` 有变化时才重装依赖，并且用创建 `node_modules` 的同一版本增量安装：
-  `corepack pnpm@9.15.4 install --frozen-lockfile --prefer-offline`。pnpm 10/12 会要求清空
-  `node_modules`，无 TTY 时直接中止。
+  `frontend/` 跑 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --config vite.config.ts --outDir ../.local-run/dist-check-<X.Y.Z>`
+  （约半分钟；一定要带 `--outDir`，否则会清空 `backend/internal/web/dist` 里已有的构建；带 `--config` 是因为
+  本机可能有一份被忽略的陈旧 `vite.config.js`，vite 解析 `.js` 优先于 `.ts`，2.32.6 因此误报
+  `virtual:settings-fields` 无法解析）。
+- `pnpm-lock.yaml` 有变化时才重装依赖，并且用创建 `node_modules` 的同一版本增量安装。版本以
+  `frontend/node_modules/.modules.yaml` 的 `packageManager` 为准（两台设备不同：一台 `pnpm@10.33.4`，一台 9.15.4）：
+  `corepack pnpm@<该版本> install --frozen-lockfile --prefer-offline --reporter=append-only`。版本不对会提示
+  「modules directory will be removed and reinstalled from scratch」，无 TTY 时退出码 0 却什么都没装，装完要核对包版本。
+  卡在最后几个包（`xlsx` 要从 `cdn.sheetjs.com` 重新下载，直连个位数 KB/s）就给这一条命令设
+  `HTTPS_PROXY`/`HTTP_PROXY` 为本机系统代理；停掉卡住的 pnpm 时按命令行筛选要排除当前 shell（命令文本本身含关键字）。
 - Windows 上 `go test ./internal/server/...` 有两个环境相关的失败（符号链接权限、目录 fsync），
   与合并无关；focused 门禁不含这两个用例，CI 在 Linux 上不受影响。
 
 ## 6. 提交并推送
 
-前提：第 2 步结论为「全部增量」，且第 5 步五组全绿。
+前提：第 2 步结论为「全部增量」，且第 5 步五组全绿。有待用户决定的迁移时见第 2 步末尾：本地已提交、未推送，
+用户确认后从这里继续（此时 `rev-list --left-right` 左侧为 1）。
 
 ```bash
 git status --short | grep -v '^[AMDR] '          # 应为空：没有未解决的冲突

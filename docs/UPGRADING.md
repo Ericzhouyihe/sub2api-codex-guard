@@ -374,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.32.3 执行证据见 [docs/upgrades/2.32.3.md](upgrades/2.32.3.md)；历史证据见 [docs/upgrades/2.32.2.md](upgrades/2.32.2.md)、[docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.32.6 执行证据见 [docs/upgrades/2.32.6.md](upgrades/2.32.6.md)；历史证据见 [docs/upgrades/2.32.3.md](upgrades/2.32.3.md)、[docs/upgrades/2.32.2.md](upgrades/2.32.2.md)、[docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -408,9 +408,9 @@ docker compose up -d sub2api
 | 基线 `history_records=0` 但页面有历史 | `history.json` 不是 `records` 数组 | 用 `results` / `fingerprints` 统计 `candy_accounts`、`candy_records`、`fingerprint_records` |
 | 升级后仍提示新版本 | 构建时 `VERSION` 带了后缀 | `VERSION` 用纯版本号，`-modelguard` 只放镜像 tag |
 | Go 测试 setup 阶段下载依赖超时 | 上游新增了测试依赖（如 `jsonschema-go`），默认 `proxy.golang.org` 不可达 | 用 `GOPROXY=https://goproxy.cn,direct` 重跑测试与构建（2.24.1 首次发现） |
-| 前端 `pnpm install` 长时间卡在最后一个包，或报 `ECONNRESET` | 个别依赖从 registry 以外的地址下载（`xlsx` 来自 `cdn.sheetjs.com`），直连极慢 | 用 `--reporter=append-only` 看进度；其余包会从本地 store 复用，给这一条命令设置 `HTTPS_PROXY` 为本机系统代理后重装（2.25.0 首次发现） |
+| 前端 `pnpm install` 长时间卡在最后一个包，或报 `ECONNRESET` | 个别依赖从 registry 以外的地址下载（`xlsx` 来自 `cdn.sheetjs.com`），直连极慢 | 用 `--reporter=append-only` 看进度；其余包会从本地 store 复用，给这一条命令设置 `HTTPS_PROXY` 为本机系统代理后重装（2.25.0 首次发现；2.32.6 再现：lock 里 `xlsx` 的 resolution 只剩 tarball 地址时会被重新下载，直连约 7.6 KB/s，走本机代理 `127.0.0.1:7897` 约 1.2 MB/s，9.7s 装完） |
 | 日志出现 `INSTALL_OK`，但依赖并没有装好 | `pnpm install ... \| tail` 后面接 `&&`，管道掩盖了退出码 | 安装和门禁分开执行，逐条检查退出码；不要用带分类标记的 `ls` 判断 `.bin` 里有没有可执行文件（2.25.0 首次发现） |
-| `pnpm install` 要求清空 `node_modules` | 本机 `pnpm` 与创建该目录的版本布局不同（Dockerfile 固定 `pnpm@9`） | 先看 `frontend/pnpm-lock.yaml` 有没有变化；没变就不要为了“刷新依赖”去清空，已有的依赖可以直接跑门禁 |
+| `pnpm install` 要求清空 `node_modules` | 本机 `pnpm` 与创建该目录的版本布局不同（Dockerfile 固定 `pnpm@9`） | 先看 `frontend/pnpm-lock.yaml` 有没有变化；没变就不要为了“刷新依赖”去清空，已有的依赖可以直接跑门禁。有变化时用**创建该目录的同一版本**增量安装，版本以 `frontend/node_modules/.modules.yaml` 的 `packageManager` 为准，两台设备可能不同（2.32.6：一台是 `pnpm@10.33.4`，另一台是 9.15.4）；用错版本会提示「modules directory will be removed and reinstalled from scratch」，无 TTY 时退出码 0 却什么都没装 |
 | `pnpm install` 报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`，依赖没有更新 | corepack 里只有 pnpm 10/12，store 路径与创建 `node_modules` 的 pnpm 9.15.4 不同，pnpm 10 要求清空重装，无 TTY 时中止 | 不清空。lockfile 有变化时用同版本增量安装：`corepack pnpm@9.15.4 install --frozen-lockfile --prefer-offline`，装完核对三个升级包的版本（2.27.5 首次发现） |
 | `TestAdminRoutePolicyCoverage` 报 `unclassified`，列出 `codex-eval` 路由 | 上游 2.27.3 起要求每条管理路由在 `admin-route-policy.tsv` 中有精确分类，fork 的 Model Guard 路由不在上游清单里 | 按（路径、方法）顺序补 13 行（见 5.2 第 7 条）。这 13 条都是 `admin` 认证、无 step-up、observer 拒绝、全权 Key 放行、无受限权限（2.27.5 首次发现） |
 | `TestAdminRoutePolicyFullRouterParity` 在 `GetCodexInspectionSettings` 处 panic | 测试用不带服务的 handler 注册路由，Model Guard 初始化在注册阶段同步读设置 | `InitializeCodexEval`、`InitializeCodexInspection` 对 nil 服务直接返回；回归见 `TestModelGuardInitializersSkipUnwiredHandlers`（2.27.5 首次发现） |
@@ -420,7 +420,9 @@ docker compose up -d sub2api
 | 合并后页面入口消失 | 冲突时覆盖了 fork 文件 | 按 5.2 恢复 routes/sidebar/router，重跑测试 |
 | `git fetch upstream --tags` 报 `would clobber existing tag` | 本地旧 tag 与上游同名不同对象（fork 的 Release 重建过同名 tag） | 属预期，忽略。上游提交以 `git ls-remote upstream "refs/tags/$NEW_TAG^{}"` 的哈希为准 |
 | 合并带进来的上游新增 workflow 用 `git rm` 删不掉，提示 `has changes staged in the index` | 合并已经把它们暂存为新增 | 用 `git rm -f`（2.28.4 首次发现） |
-| 想在推送前确认镜像的前端构建能过 | 本地门禁只覆盖 `vue-tsc` 和 `vitest`，Dockerfile 的 `pnpm run build` 还包含 `vite build` | 在 `frontend/` 执行 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --outDir ../.local-run/dist-check-$NEW_VERSION`，产物不覆盖 `backend/internal/web/dist`（2.28.4 首次使用） |
+| 想在推送前确认镜像的前端构建能过 | 本地门禁只覆盖 `vue-tsc` 和 `vitest`，Dockerfile 的 `pnpm run build` 还包含 `vite build` | 在 `frontend/` 执行 `NODE_OPTIONS=--max-old-space-size=4096 node node_modules/vite/bin/vite.js build --config vite.config.ts --outDir ../.local-run/dist-check-$NEW_VERSION`，产物不覆盖 `backend/internal/web/dist`（2.28.4 首次使用；`--config` 的原因见下一行） |
+| `vite build` 预检报 `Rollup failed to resolve import "virtual:settings-fields"`，而 `vue-tsc`、`vitest run` 全绿 | 工作区有一份陈旧的、被 `.gitignore` 忽略的 `frontend/vite.config.js`（旧版 `tsconfig.node.json` 编译到根目录的产物，上游现已把产物重定向到 `node_modules/.tmp/vite`）；vite 配置解析 `.js` 优先于 `.ts`，加载的是没有 `settingsFields` 插件的旧配置。CI 的干净检出没有这个文件 | 预检命令加 `--config vite.config.ts`。`vitest.config.ts` 独立存在，`vitest run` 不受影响。不要把它当成合并问题，也不要提交该文件（2.32.6 首次发现） |
+| 新增迁移含 `DELETE`，但只影响默认关闭的功能（2.32.6：455 删除分站↔专属分组的绑定，`subsites_enabled` 默认 `false`） | 1.1 的约束只看迁移是否清除数据，不看功能是否开启 | 仍停在推送前：把涉及的表、「功能未启用时 0 行」的条件和导出 SQL 交给管理员，由管理员决定；放行后证据表的 Migration review 记 PASS（管理员确认）。不要改写迁移文件（下次升级会 M → 校验和不匹配） |
 | 推送后立刻查 Actions，得到空的 run 列表 | GitHub 在推送后约半分钟才创建 workflow run | 等一分钟再查。未认证 REST 限额 60 次/小时，等待期间每分钟只查一次；用 `.agents/skills/upstream-upgrade/tools/verify-release.mjs $NEW_VERSION $MERGE_COMMIT --wait --json` 核对 CI、Release 和两个镜像 tag 的 digest（2.28.4 首次发现） |
 | 给 `.agents/skills/` 下的 skill 加脚本后 `git add` 报 `paths are ignored by one of your .gitignore files` | `.gitignore` 的裸 `scripts` 规则会忽略任意层级的 `scripts/` 目录 | 脚本放在 `.agents/skills/<name>/tools/`。不要改 `.gitignore`（它经常和上游冲突），也不要用 `git add -f`（下次仍会被忽略）（2.28.4 首次发现） |
 | 上游升 Go 小版本后，`security-scan` 的 `Verify Go version` 失败，或镜像构建报 `go.mod requires go >= X (running Y; GOTOOLCHAIN=local)` | `backend/go.mod` 随合并升了版本，但 `security-scan.yml` 的版本断言或某个 Dockerfile 的 `golang:` 镜像没有跟上 | fork 没改过的行会随自动合并进入（2.29.1：三个 Dockerfile 和 `security-scan.yml` 都是），`backend-ci.yml`、`release.yml` 的冲突随之消失。合并后用 5.3 的工具链核对命令确认全链路一致，并同步 fork 文档里的 Go 版本（2.29.1 首次发现） |
@@ -1093,3 +1095,38 @@ GO_TOOLCHAIN=1.27.5（未变化）
 >
 > **回退注意。** 444 只放宽约束，回退到 2.32.2 不需要 SQL；但回退前先把 `auth_mode=key_probe` 的供应商改回
 > `token`/`password` 或停用（旧镜像不认识该模式）。详见证据文档。
+
+## 35. 2.32.6 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.32.3
+NEW_VERSION=2.32.6
+NEW_TAG=v2.32.6
+NEW_COMMIT=f66f699136666f1439f09d144f1a0226c072ef16
+MERGE_COMMIT=4ee4b8176
+BACKUP_BRANCH=backup/model-guard-2.32.3-20261227-173933
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.32.6
+IMAGE_DIGEST=sha256:64e2f9ac7bc92858ce41f6163de8b2164e1e9401f6ea6a9578fb578843fd012f
+EVIDENCE=docs/upgrades/2.32.6.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=14 条 SQL：13 条纯增量；455 分站分组默认授权回填含 DELETE FROM subsite_groups（专属分组绑定，分站未启用时 0 行），管理员确认后放行
+PRE_UPDATE_EXPORT=none（分站未启用时无需导出；已启用分站且要保留专属分组绑定时先导出该查询）
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨上游 `v2.32.4`、`v2.32.5`、`v2.32.6` 三个版本（162 个提交、600 个文件，166 新增 / 434 修改）。**1 个冲突**：
+> `issue1306-whitelist-evidence.yml` modify/delete，保持删除；其余自动合并，13 行 `codex-eval` 保留，`main.go` 仍恰好 +2/−0。
+> workflow 集合与 Go 工具链无变化。前端 lock 因 axios / es-toolkit 安全升级而变化，重装依赖后 `vue-tsc`、
+> `vitest run`（753 文件 / 7998 通过）、`vite build` 预检全绿。
+>
+> **本版 14 条迁移，13 条纯增量；455 给所有分站补「非专属分组」授权并删除指向专属分组的绑定（不可逆）。
+> 分站未启用（`subsites_enabled` 默认 `false`）时两条语句都是 0 行，不需要升级前导出；已启用分站且要留档的，
+> 升级前先导出 `subsite_groups ⋈ groups WHERE is_exclusive`。`accounts` 上多次建索引会短暂阻塞写入，建议低峰更新。**
+>
+> **不用开启就会生效的行为变化。** 思考强度 fallback 默认开启（注入 `medium`）；管理员退款按比例扣回邀请返利；
+> 管理员上分计入累计充值；优先调度改为按模型统计性能（仅已启用优先调度的站点）；关闭邮箱验证后不再发注册验证码；
+> 工具续传 502 计入账号＋模型退避。跑付运维、自动换号、API Key 跨组故障转移、原生 IPv6 出口都默认关闭。
+>
+> **回退注意。** 14 条迁移只加结构，回退到 2.32.3 不需要 SQL；回退前把用了原生 IPv6 出口的账号换回普通代理、
+> Codex 视频音轨 `auto` 改回布尔模式；若启用了分站，455 删掉的专属分组绑定需要在分站管理里重新授权。详见证据文档。
