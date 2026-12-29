@@ -374,7 +374,7 @@ docker compose up -d sub2api
 
 ## 11. 证据记录
 
-本次 2.32.6 执行证据见 [docs/upgrades/2.32.6.md](upgrades/2.32.6.md)；历史证据见 [docs/upgrades/2.32.3.md](upgrades/2.32.3.md)、[docs/upgrades/2.32.2.md](upgrades/2.32.2.md)、[docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
+本次 2.33.1 执行证据见 [docs/upgrades/2.33.1.md](upgrades/2.33.1.md)；历史证据见 [docs/upgrades/2.32.6.md](upgrades/2.32.6.md)、[docs/upgrades/2.32.3.md](upgrades/2.32.3.md)、[docs/upgrades/2.32.2.md](upgrades/2.32.2.md)、[docs/upgrades/2.32.1.md](upgrades/2.32.1.md)、[docs/upgrades/2.31.0.md](upgrades/2.31.0.md)、[docs/upgrades/2.30.5.md](upgrades/2.30.5.md)、[docs/upgrades/2.30.1.md](upgrades/2.30.1.md)、[docs/upgrades/2.29.6.md](upgrades/2.29.6.md)、[docs/upgrades/2.29.5.md](upgrades/2.29.5.md)、[docs/upgrades/2.29.1.md](upgrades/2.29.1.md)、[docs/upgrades/2.28.4.md](upgrades/2.28.4.md)、[docs/upgrades/2.27.5.md](upgrades/2.27.5.md)、[docs/upgrades/2.27.0.md](upgrades/2.27.0.md)、[docs/upgrades/2.26.0.md](upgrades/2.26.0.md)、[docs/upgrades/2.25.6.md](upgrades/2.25.6.md)、 [docs/upgrades/2.25.4.md](upgrades/2.25.4.md)、[docs/upgrades/2.25.3.md](upgrades/2.25.3.md)、[docs/upgrades/2.25.0.md](upgrades/2.25.0.md)、[docs/upgrades/2.24.3.md](upgrades/2.24.3.md)、 [docs/upgrades/2.24.2.md](upgrades/2.24.2.md)、[docs/upgrades/2.24.1.md](upgrades/2.24.1.md)、[docs/upgrades/2.23.1.md](upgrades/2.23.1.md)、[docs/upgrades/2.21.5.md](upgrades/2.21.5.md)。升级记录不写入真实服务器地址或凭据，必要时只记录变量名。
 
 > **更正（2026-11-24）**：2.21.6–2.24.3 期间服务器并未启用 Watchtower HTTP API 桥接，生产更新实际由 Watchtower 每 5 分钟轮询自动应用，而不是管理员点击「立即更新镜像」。此前各版证据表中的 `Production update: PENDING (admin clicks)` 应据此理解。2026-11-24 的后台截图确认：生产运行 2.24.2，内置检查已识别 2.24.3，但页面没有更新按钮。
 
@@ -1130,3 +1130,37 @@ GO_TOOLCHAIN=1.27.5（未变化）
 >
 > **回退注意。** 14 条迁移只加结构，回退到 2.32.3 不需要 SQL；回退前把用了原生 IPv6 出口的账号换回普通代理、
 > Codex 视频音轨 `auto` 改回布尔模式；若启用了分站，455 删掉的专属分组绑定需要在分站管理里重新授权。详见证据文档。
+
+## 36. 2.33.1 执行值（内置更新通道）
+
+```text
+OLD_VERSION=2.32.6
+NEW_VERSION=2.33.1
+NEW_TAG=v2.33.1
+NEW_COMMIT=e0ac1f767652dfa8f7f0ff77ee9e93604ff755a5
+MERGE_COMMIT=f78a40f7d
+BACKUP_BRANCH=backup/model-guard-2.32.6-20261229-120338
+IMAGE_TAG=ghcr.io/ericzhouyihe/sub2api-codex-guard:2.33.1
+IMAGE_DIGEST=sha256:91a6867329648e4088465ed46afde9d0a83c0f068c34384522ea0b7c4615ae91
+EVIDENCE=docs/upgrades/2.33.1.md
+UPDATE_PATH=后台内置检查 -> 立即更新镜像 -> Watchtower 拉取 :latest
+SERVER_UPLOAD=none
+MIGRATIONS=6 条 SQL（254、459–463，全部纯增量/超集放宽，无数据删除）
+PRE_UPDATE_EXPORT=none
+GO_TOOLCHAIN=1.27.5（未变化）
+```
+
+> 本次跨上游 `v2.33.0`、`v2.33.1` 两个版本（264 个提交、892 个文件，274 新增 / 617 修改 / 1 删除）。**2 个冲突**：
+> `.github/workflows/release.yml`（modify/delete，保持删除）与 `backend/internal/repository/account_repo.go`
+>（`BulkUpdate` 同时保留上游 `CodexVideoReadProbeKey` 清理与 fork 巡检键清理），另按规则删除上游新增的
+> `.github/workflows/web-chat-screenshots.yml`。39 个 fork 改动文件相对上游增量零偏差，13 行 `codex-eval` 与
+> `main.go` +2/−0 保留，workflow 集合仍为 4 个，Go 工具链 1.27.5 未变。前端 lock 仅 `overrides` 变更
+>（`es-toolkit` 1.53.1 → 1.54.0），增量安装后 `vue-tsc`、`vitest run`（775 文件 / 8222 通过）、`vite build` 预检、
+> `VerifyOnly`、embed 构建、更新状态测试与 Model Guard 静态测试全绿；`Docker Image #42`（含新增 `chat-builder` 阶段）
+> 与 `CI #40` 全部通过。
+>
+> **本版 6 条迁移全部纯增量（`254` 补号 `NOT VALID` 放宽 `8K`，`459`–`463` 建表/加列/超集放宽约束），不需要升级前导出。**
+>
+> **不用开启就会生效的行为变化。** 余额异步结算批大小由 256 收紧为 64 并增加 `55P03` 退避抖动；安全惩罚配置缓存 TTL 放宽至 5s 且读库失败最长沿用旧有效配置 20 分钟；OpenAI 流内 `usage_limit_reached` 归类 429、无重置时间直接换号、429 兜底冷却不缩短长冷却、排队心跳不阻塞 failover；失败 tariff 拒绝零扣费；视频分辨率计费优先采用显式 `resolution`；用量阶梯折扣先过滤资格再截断；`/alpha/search` 默认每用户 3 并发限流；实时探活要求可见文本；Pelican 评测拦截截断与残缺 HTML/SVG；智能运维「渠道管理」改名「上游对接」；`Dockerfile` 新增 `chat-builder` 阶段（运行时 Web Chat 仍默认关闭）。
+>
+> **回退注意。** 6 条迁移均为纯增量，常规 `ApplyMigrations` 模式下回退到 `2.32.6` 不需要 SQL（启用 `DATABASE_MIGRATION_MODE=validate` 会拒绝未知迁移文件名）；回退前先停用或改回 `api_formats` 转换、`rules` 计费、上游连接 `auth_mode=key`/`provider_hold`、Web Chat 工作台及分站公告范围。详见证据文档。
